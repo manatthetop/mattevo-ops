@@ -41,3 +41,320 @@
 {"event": "address-watch", "circuit": "nyme5ba4bb1a5", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-24T22:07:55Z"}
 {"event": "circuit", "circuit": "nym1e799acee4", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 977421, "ts_utc": "2026-11-24T22:09:00Z"}
 {"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-11-25T02:15:24Z"}
+{"event": "circuit", "circuit": "nym1cc5b7fff3", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 977451, "ts_utc": "2026-11-25T02:15:51Z"}
+{"event": "pass", "circuit": "nym1cc5b7fff3", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-25T02:22:49Z"}
+{"event": "address-watch", "circuit": "nym1cc5b7fff3", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-25T02:22:50Z"}
+{"event": "circuit", "circuit": "nymf34751e2ea", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 977451, "ts_utc": "2026-11-25T02:23:55Z"}
+{"event": "pass", "circuit": "nymf34751e2ea", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-25T02:31:37Z"}
+{"event": "address-watch", "circuit": "nymf34751e2ea", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-25T02:31:39Z"}
+{"event": "circuit", "circuit": "nym7562c7c736", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 977452, "ts_utc": "2026-11-25T02:32:46Z"}
+{"event": "pass", "circuit": "nym7562c7c736", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-25T02:39:45Z"}
+{"event": "address-watch", "circuit": "nym7562c7c736", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-25T02:39:46Z"}
+{"event": "circuit", "circuit": "nym51169f0249", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 977456, "ts_utc": "2026-11-25T02:40:51Z"}
+{"event": "circuit", "circuit": "nym16c79c43bb", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 977456, "ts_utc": "2026-11-25T03:01:52Z"}
+{"event": "pass", "circuit": "nym16c79c43bb", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-25T03:13:32Z"}
+{"event": "address-watch", "circuit": "nym16c79c43bb", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-25T03:13:35Z"}
+{"event": "circuit", "circuit": "nymd2ad67224d", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 977459, "ts_utc": "2026-11-25T03:14:40Z"}
+{"event": "pass", "circuit": "nymd2ad67224d", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-25T03:25:08Z"}
+{"event": "address-watch", "circuit": "nymd2ad67224d", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-25T03:25:10Z"}
+{"event": "circuit", "circuit": "nym2b913f3800", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 977459, "ts_utc": "2026-11-25T03:26:15Z"}
+{"event": "pass", "circuit": "nym2b913f3800", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-25T03:34:36Z"}
+{"event": "address-watch", "circuit": "nym2b913f3800", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-25T03:34:37Z"}
+{"event": "circuit", "circuit": "nym23c2b21015", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": null, "ts_utc": "2026-11-25T03:36:32Z"}
+{"event": "sniper-pass", "pass_ts": "2026-11-25T06:27:04Z", "mempool_txids": 1200, "txs_decoded": 1200, "p2pkh_inputs": 0, "mempool_r": 0, "bank_r": 0, "bank_sigs": 0, "depth": 1, "reuse_r": 0, "verified_keys": 0, "spot_usd": 59095.0, "seconds": 61.1, "ts_utc": "2026-11-25T06:27:04Z"}
+{"event": "sniper-pass", "pass_ts": "2026-11-25T06:28:55Z", "mempool_txids": 3000, "txs_decoded": 3000, "p2pkh_inputs": 0, "mempool_r": 0, "bank_r": 0, "bank_sigs": 0, "depth": 2, "reuse_r": 0, "verified_keys": 0, "spot_usd": 59095.0, "seconds": 85.3, "ts_utc": "2026-11-25T06:28:55Z"}
+{"event": "sniper-pass", "pass_ts": "2026-11-25T06:36:39Z", "mempool_txids": 1500, "txs_decoded": 1500, "p2pkh_inputs": 0, "mempool_r": 0, "bank_r": 0, "bank_sigs": 0, "depth": 1, "reuse_r": 0, "verified_keys": 0, "spot_usd": 58954.0, "seconds": 34.4, "ts_utc": "2026-11-25T06:36:39Z"}
+{"event": "sniper-pass", "pass_ts": "2026-11-25T06:39:06Z", "mempool_txids": 1500, "txs_decoded": 1500, "p2pkh_inputs": 0, "mempool_r": 0, "bank_r": 0, "bank_sigs": 0, "depth": 1, "reuse_r": 0, "verified_keys": 0, "spot_usd": 58971.0, "seconds": 33.8, "ts_utc": "2026-11-25T06:39:06Z"}
+{"event": "sniper-pass", "pass_ts": "2026-11-25T06:42:13Z", "mempool_txids": 8000, "txs_decoded": 8000, "p2pkh_inputs": 2, "mempool_r": 2, "bank_r": 0, "bank_sigs": 0, "depth": 6, "reuse_r": 0, "verified_keys": 0, "spot_usd": 59165.0, "seconds": 174.4, "ts_utc": "2026-11-25T06:42:13Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 24, "sample": 12000, "ts_utc": "2026-11-25T06:44:15Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 24, "sample": 12000, "ts_utc": "2026-11-25T06:45:06Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 24, "sample": 12000, "ts_utc": "2026-11-25T06:52:46Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 24, "sample": 12000, "ts_utc": "2026-11-25T06:53:03Z"}
+{"event": "sniper-pass", "phase": "mempool-fetch", "n": 12000, "ts_utc": "2026-11-25T06:53:07Z"}
+{"event": "sniper-bank", "height": 977481, "block": "0000000000000000", "txids": 7570, "ts_utc": "2026-11-25T07:06:19Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 24, "sample": 12000, "ts_utc": "2026-11-25T07:16:35Z"}
+{"event": "sniper-pass", "phase": "mempool-fetch", "n": 12000, "ts_utc": "2026-11-25T07:16:39Z"}
+{"event": "sniper-bank", "height": 977481, "block": "0000000000000000", "txids": 7570, "ts_utc": "2026-11-25T07:29:48Z"}
+{"event": "sniper-bank", "height": 977481, "p2pkh_sigs": 58, "ts_utc": "2026-11-25T07:37:54Z"}
+{"event": "sniper-bank", "height": 977480, "block": "0000000000000000", "txids": 58, "ts_utc": "2026-11-25T07:37:54Z"}
+{"event": "sniper-bank", "height": 977480, "p2pkh_sigs": 88, "ts_utc": "2026-11-25T07:37:58Z"}
+{"event": "sniper-bank", "height": 977479, "block": "0000000000000000", "txids": 5365, "ts_utc": "2026-11-25T07:37:59Z"}
+{"event": "sniper-bank", "height": 977479, "p2pkh_sigs": 514, "ts_utc": "2026-11-25T07:43:42Z"}
+{"event": "sniper-bank", "height": 977478, "block": "0000000000000000", "txids": 7298, "ts_utc": "2026-11-25T07:43:44Z"}
+{"event": "sniper-bank", "height": 977478, "p2pkh_sigs": 248, "ts_utc": "2026-11-25T07:51:28Z"}
+{"event": "sniper-bank", "height": 977477, "block": "0000000000000000", "txids": 5365, "ts_utc": "2026-11-25T07:51:31Z"}
+{"event": "sniper-bank", "height": 977477, "p2pkh_sigs": 1079, "ts_utc": "2026-11-25T07:56:46Z"}
+{"event": "sniper-bank", "height": 977476, "block": "0000000000000000", "txids": 7484, "ts_utc": "2026-11-25T07:56:48Z"}
+{"event": "sniper-bank", "height": 977476, "p2pkh_sigs": 128, "ts_utc": "2026-11-25T08:04:47Z"}
+{"event": "sniper-bank", "height": 977475, "block": "0000000000000000", "txids": 4360, "ts_utc": "2026-11-25T08:04:48Z"}
+{"event": "sniper-bank", "height": 977475, "p2pkh_sigs": 573, "ts_utc": "2026-11-25T08:09:09Z"}
+{"event": "sniper-bank", "height": 977474, "block": "0000000000000000", "txids": 2926, "ts_utc": "2026-11-25T08:09:10Z"}
+{"event": "sniper-bank", "height": 977474, "p2pkh_sigs": 1599, "ts_utc": "2026-11-25T08:12:10Z"}
+{"event": "sniper-bank", "height": 977473, "block": "0000000000000000", "txids": 2902, "ts_utc": "2026-11-25T08:12:11Z"}
+{"event": "sniper-bank", "height": 977473, "p2pkh_sigs": 877, "ts_utc": "2026-11-25T08:15:18Z"}
+{"event": "sniper-bank", "height": 977472, "block": "0000000000000000", "txids": 3837, "ts_utc": "2026-11-25T08:15:19Z"}
+{"event": "sniper-bank", "height": 977472, "p2pkh_sigs": 797, "ts_utc": "2026-11-25T08:19:09Z"}
+{"event": "sniper-bank", "height": 977471, "block": "0000000000000000", "txids": 2851, "ts_utc": "2026-11-25T08:19:10Z"}
+{"event": "sniper-bank", "height": 977471, "p2pkh_sigs": 1151, "ts_utc": "2026-11-25T08:22:05Z"}
+{"event": "sniper-bank", "height": 977470, "block": "0000000000000000", "txids": 3830, "ts_utc": "2026-11-25T08:22:06Z"}
+{"event": "sniper-bank", "height": 977470, "p2pkh_sigs": 1994, "ts_utc": "2026-11-25T08:25:54Z"}
+{"event": "sniper-bank", "height": 977469, "block": "0000000000000000", "txids": 4874, "ts_utc": "2026-11-25T08:25:55Z"}
+{"event": "sniper-bank", "height": 977469, "p2pkh_sigs": 1465, "ts_utc": "2026-11-25T08:30:59Z"}
+{"event": "sniper-bank", "height": 977468, "block": "0000000000000000", "txids": 3722, "ts_utc": "2026-11-25T08:31:00Z"}
+{"event": "sniper-bank", "height": 977468, "p2pkh_sigs": 1983, "ts_utc": "2026-11-25T08:34:46Z"}
+{"event": "sniper-bank", "height": 977467, "block": "0000000000000000", "txids": 5747, "ts_utc": "2026-11-25T08:34:47Z"}
+{"event": "sniper-bank", "height": 977467, "p2pkh_sigs": 979, "ts_utc": "2026-11-25T08:40:44Z"}
+{"event": "sniper-bank", "height": 977466, "block": "0000000000000000", "txids": 4802, "ts_utc": "2026-11-25T08:40:46Z"}
+{"event": "sniper-bank", "height": 977466, "p2pkh_sigs": 974, "ts_utc": "2026-11-25T08:45:53Z"}
+{"event": "sniper-bank", "height": 977465, "block": "0000000000000000", "txids": 2309, "ts_utc": "2026-11-25T08:45:54Z"}
+{"event": "sniper-bank", "height": 977465, "p2pkh_sigs": 829, "ts_utc": "2026-11-25T08:48:20Z"}
+{"event": "sniper-bank", "height": 977464, "block": "0000000000000000", "txids": 5630, "ts_utc": "2026-11-25T08:48:21Z"}
+{"event": "sniper-bank", "height": 977464, "p2pkh_sigs": 645, "ts_utc": "2026-11-25T08:54:11Z"}
+{"event": "sniper-bank", "height": 977463, "block": "0000000000000000", "txids": 2857, "ts_utc": "2026-11-25T08:54:12Z"}
+{"event": "sniper-bank", "height": 977463, "p2pkh_sigs": 906, "ts_utc": "2026-11-25T08:57:09Z"}
+{"event": "sniper-bank", "height": 977462, "block": "0000000000000000", "txids": 5387, "ts_utc": "2026-11-25T08:57:10Z"}
+{"event": "sniper-bank", "height": 977462, "p2pkh_sigs": 654, "ts_utc": "2026-11-25T09:02:37Z"}
+{"event": "sniper-bank", "height": 977461, "block": "0000000000000000", "txids": 2979, "ts_utc": "2026-11-25T09:02:38Z"}
+{"event": "sniper-bank", "height": 977461, "p2pkh_sigs": 1174, "ts_utc": "2026-11-25T09:05:32Z"}
+{"event": "sniper-bank", "height": 977460, "block": "0000000000000000", "txids": 2609, "ts_utc": "2026-11-25T09:05:32Z"}
+{"event": "sniper-bank", "height": 977460, "p2pkh_sigs": 1362, "ts_utc": "2026-11-25T09:08:15Z"}
+{"event": "sniper-bank", "height": 977459, "block": "0000000000000000", "txids": 5661, "ts_utc": "2026-11-25T09:08:16Z"}
+{"event": "sniper-bank", "height": 977459, "p2pkh_sigs": 880, "ts_utc": "2026-11-25T09:14:10Z"}
+{"event": "sniper-bank", "height": 977458, "block": "0000000000000000", "txids": 5523, "ts_utc": "2026-11-25T09:14:12Z"}
+{"event": "sniper-bank", "height": 977458, "p2pkh_sigs": 696, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1Pzaqw98PeRfyHypfqyEgg5yycJRsENrE7", "value_sats": 275499946460, "usd": 163018828.32, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1KbDEg1tDz2ErYgaDbaDhhawnLrSQFaFx5", "value_sats": 61309978418, "usd": 36278340.43, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1Kr6QSydW9bFQG1mXiPNNu6WpJGmUa9i1g", "value_sats": 46351845500, "usd": 27427314.02, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1LYhaUGjRARNF2nHit3vy9uLKbvxMffzpW", "value_sats": 44018344553, "usd": 26046534.84, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1KE38bzdFVF1RG7EMD1N1JVPGhuxuTAFaw", "value_sats": 34999999864, "usd": 20710199.92, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1FWQiwK27EnGXb6BiBMRLJvunJQZZPMcGd", "value_sats": 34162304426, "usd": 20214518.77, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1NYWyTztZW8VX8BGR1yWzMXYfzM3BDVE8N", "value_sats": 34140000000, "usd": 20201320.8, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1MZwhQkkt9wy8Mwm4rx5W3AYiDCJLasffn", "value_sats": 28156183117, "usd": 16660576.67, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1NfJSiqBw4fb74KgVQrPsk5W5aqitAD1Xv", "value_sats": 25819318636, "usd": 15277807.22, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1G47mSr3oANXMafVrR8UC4pzV7FEAzo3r9", "value_sats": 24353028221, "usd": 14410173.86, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "15DomY3arDPw5jD658Mbf3AY3wT3YCDmW2", "value_sats": 19899999559, "usd": 11775227.74, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "17KqT8C8AJ5p7Yj2WUHaZ3xednaAEi3aKV", "value_sats": 18049999265, "usd": 10680545.57, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "1K2HuN7KYjKZsFi3muJuedk6BsmTLW6Fbt", "value_sats": 14672106741, "usd": 8681779.0, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "16MrRM5s4kGUBgK9CJbJGiH5dLQMMs84kU", "value_sats": 13199998362, "usd": 7810703.03, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "legacy-mover", "addr": "156CfFDRbvrJeCQAqxdLURie29dVjFacWZ", "value_sats": 13000000000, "usd": 7692360.0, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "sniper-pass", "pass_ts": "2026-11-25T09:19:57Z", "mempool_txids": 12000, "txs_decoded": 11992, "p2pkh_inputs": 434, "mempool_r": 434, "bank_r": 21653, "bank_sigs": 21653, "depth": 24, "reuse_r": 0, "verified_keys": 0, "spot_usd": 59003.0, "seconds": 7402.8, "ts_utc": "2026-11-25T09:19:57Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 24, "sample": 12000, "ts_utc": "2026-11-25T09:24:58Z"}
+{"event": "sniper-pass", "phase": "mempool-fetch", "n": 12000, "ts_utc": "2026-11-25T09:25:01Z"}
+{"event": "sniper-bank", "height": 977494, "block": "0000000000000000", "txids": 6958, "ts_utc": "2026-11-25T09:39:07Z"}
+{"event": "sniper-bank", "height": 977494, "p2pkh_sigs": 306, "ts_utc": "2026-11-25T09:46:53Z"}
+{"event": "sniper-bank", "height": 977493, "block": "0000000000000000", "txids": 2799, "ts_utc": "2026-11-25T09:46:54Z"}
+{"event": "sniper-bank", "height": 977493, "p2pkh_sigs": 1365, "ts_utc": "2026-11-25T09:49:44Z"}
+{"event": "sniper-bank", "height": 977492, "block": "0000000000000000", "txids": 2803, "ts_utc": "2026-11-25T09:49:45Z"}
+{"event": "sniper-bank", "height": 977492, "p2pkh_sigs": 1275, "ts_utc": "2026-11-25T09:52:52Z"}
+{"event": "sniper-bank", "height": 977491, "block": "0000000000000000", "txids": 2007, "ts_utc": "2026-11-25T09:52:53Z"}
+{"event": "sniper-bank", "height": 977491, "p2pkh_sigs": 791, "ts_utc": "2026-11-25T09:55:03Z"}
+{"event": "sniper-bank", "height": 977490, "block": "0000000000000000", "txids": 1211, "ts_utc": "2026-11-25T09:55:04Z"}
+{"event": "sniper-bank", "height": 977490, "p2pkh_sigs": 1385, "ts_utc": "2026-11-25T09:56:27Z"}
+{"event": "sniper-bank", "height": 977489, "block": "0000000000000000", "txids": 2211, "ts_utc": "2026-11-25T09:56:28Z"}
+{"event": "sniper-bank", "height": 977489, "p2pkh_sigs": 1964, "ts_utc": "2026-11-25T09:58:43Z"}
+{"event": "sniper-bank", "height": 977488, "block": "0000000000000000", "txids": 3616, "ts_utc": "2026-11-25T09:58:44Z"}
+{"event": "sniper-bank", "height": 977488, "p2pkh_sigs": 1136, "ts_utc": "2026-11-25T10:02:35Z"}
+{"event": "sniper-bank", "height": 977487, "block": "0000000000000000", "txids": 875, "ts_utc": "2026-11-25T10:02:36Z"}
+{"event": "sniper-bank", "height": 977487, "p2pkh_sigs": 577, "ts_utc": "2026-11-25T10:03:29Z"}
+{"event": "sniper-bank", "height": 977486, "block": "0000000000000000", "txids": 2786, "ts_utc": "2026-11-25T10:03:29Z"}
+{"event": "sniper-bank", "height": 977486, "p2pkh_sigs": 1377, "ts_utc": "2026-11-25T10:06:19Z"}
+{"event": "sniper-bank", "height": 977485, "block": "0000000000000000", "txids": 1687, "ts_utc": "2026-11-25T10:06:20Z"}
+{"event": "sniper-bank", "height": 977485, "p2pkh_sigs": 400, "ts_utc": "2026-11-25T10:08:03Z"}
+{"event": "sniper-bank", "height": 977484, "block": "0000000000000000", "txids": 3497, "ts_utc": "2026-11-25T10:08:04Z"}
+{"event": "sniper-bank", "height": 977484, "p2pkh_sigs": 1475, "ts_utc": "2026-11-25T10:11:32Z"}
+{"event": "sniper-bank", "height": 977483, "block": "0000000000000000", "txids": 3484, "ts_utc": "2026-11-25T10:11:33Z"}
+{"event": "sniper-bank", "height": 977483, "p2pkh_sigs": 537, "ts_utc": "2026-11-25T10:14:58Z"}
+{"event": "sniper-bank", "height": 977482, "block": "0000000000000000", "txids": 3813, "ts_utc": "2026-11-25T10:14:59Z"}
+{"event": "sniper-bank", "height": 977482, "p2pkh_sigs": 577, "ts_utc": "2026-11-25T10:18:45Z"}
+{"event": "sniper-bank", "height": 977481, "block": "0000000000000000", "txids": 7570, "ts_utc": "2026-11-25T10:18:46Z"}
+{"event": "sniper-bank", "height": 977481, "p2pkh_sigs": 58, "ts_utc": "2026-11-25T21:20:07Z"}
+{"event": "sniper-bank", "height": 977480, "block": "0000000000000000", "txids": 58, "ts_utc": "2026-11-25T21:20:07Z"}
+{"event": "sniper-bank", "height": 977480, "p2pkh_sigs": 88, "ts_utc": "2026-11-25T21:20:11Z"}
+{"event": "sniper-bank", "height": 977479, "block": "0000000000000000", "txids": 5365, "ts_utc": "2026-11-25T21:20:12Z"}
+{"event": "sniper-bank", "height": 977479, "p2pkh_sigs": 514, "ts_utc": "2026-11-25T21:25:51Z"}
+{"event": "sniper-bank", "height": 977478, "block": "0000000000000000", "txids": 7298, "ts_utc": "2026-11-25T21:25:52Z"}
+{"event": "sniper-bank", "height": 977478, "p2pkh_sigs": 248, "ts_utc": "2026-11-25T21:33:40Z"}
+{"event": "sniper-bank", "height": 977477, "block": "0000000000000000", "txids": 5365, "ts_utc": "2026-11-25T21:33:41Z"}
+{"event": "sniper-bank", "height": 977477, "p2pkh_sigs": 1079, "ts_utc": "2026-11-25T21:39:22Z"}
+{"event": "sniper-bank", "height": 977476, "block": "0000000000000000", "txids": 7484, "ts_utc": "2026-11-25T21:39:23Z"}
+{"event": "sniper-bank", "height": 977476, "p2pkh_sigs": 128, "ts_utc": "2026-11-25T21:47:30Z"}
+{"event": "sniper-bank", "height": 977475, "block": "0000000000000000", "txids": 4360, "ts_utc": "2026-11-25T21:47:31Z"}
+{"event": "sniper-bank", "height": 977475, "p2pkh_sigs": 573, "ts_utc": "2026-11-25T21:52:14Z"}
+{"event": "sniper-bank", "height": 977474, "block": "0000000000000000", "txids": 2926, "ts_utc": "2026-11-25T21:52:15Z"}
+{"event": "sniper-bank", "height": 977474, "p2pkh_sigs": 1599, "ts_utc": "2026-11-25T21:55:17Z"}
+{"event": "sniper-bank", "height": 977473, "block": "0000000000000000", "txids": 2902, "ts_utc": "2026-11-25T21:55:18Z"}
+{"event": "sniper-bank", "height": 977473, "p2pkh_sigs": 877, "ts_utc": "2026-11-25T21:58:34Z"}
+{"event": "sniper-bank", "height": 977472, "block": "0000000000000000", "txids": 3837, "ts_utc": "2026-11-25T21:58:38Z"}
+{"event": "sniper-bank", "height": 977472, "p2pkh_sigs": 797, "ts_utc": "2026-11-25T22:03:00Z"}
+{"event": "sniper-bank", "height": 977471, "block": "0000000000000000", "txids": 2851, "ts_utc": "2026-11-25T22:03:01Z"}
+{"event": "sniper-bank", "height": 977471, "p2pkh_sigs": 1151, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 51492860515563710597075705941493762952233194665416445878191877831286362764136, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 99769271741885800274766230126468596127886768081059189640847521572378936729801, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 31310039059928125696444580684505515468469346507687032591658218122959875497798, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 49771463363180046557749873640821920158013331335883143761251186037186775659872, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 31669161697273520431410458184653681189897075564269126445917453200605478903115, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 24801439802535755392294926736132035435000886461651603497868422973956027171872, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 20304498238112495605824708924304962355118039729622322427894702844660809903106, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 10522161880200899428776946763627316295819218438196030737702837237988656808812, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 50635883599437967060790725748435584375008554165273062174831486340706620029236, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 9163526406942246452845627901488914298496431802866784182573576642603107102858, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 61508996783288570898404322552015902390200814424261191817472449579638238822751, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 32948054737468725900378300814540737350602371627350368792645249676263729902791, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 19251417347209037027365070359643126660636437835177703011440997197669227394337, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 20180561409619092780842862077947162657540845157236550341874890498547882600101, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 16890126184206201596652547898337959040725518199278323754893066459020084569016, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 24938951654265337119435031254209618644552207995992098718344954313200340210296, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 53456490346793080261907786251352323239150707499470013217922944020521269538100, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 23922956175922507833571551431196425580214955323379840708770574092053949517726, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 96358707584494269299269084918963890787706891843796516643379819544402979267460, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 61356541778180504513730971613506125348510724957194630228977217561838220493, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 42655539281743034792051427359695709229872499353226425193078190608526951807226, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 27965266904103256150303850536374506239016388448769398111690775560261358034727, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 66336370634901929419189787351016576763241817601393252189685853061518003481018, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 29678106067410348245879807813717942300082758828298737163744629882807068573709, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 19112910831644736793328499901492189083575350000141574124743541358110274533102, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 107089430572276303266140219514797585205211176973998800448743545777316012060001, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 51024647892644568200701972130644984571036850190824478923551412850344459567588, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 28078959898011471749982992981838428642691705043956462372413741584447309978972, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 9965612523687860875357008035333642554969040122451981820148596402935308270037, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 21844661467614897665098564240551691151268201863009730145509158830828626831068, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 53484714813938428706418279559618000661638804833041986777562320722197888581840, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 17943905258394832476647385730293632388295313776122783541785350972089328361104, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 53026863591185876041779203759315497509637658521448350158469172958452215070594, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 17843233748975482234666615604723905813404898007557644936565845891025839090473, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 36709459563371719537198897959344188819579628317022560783693523788409773196784, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 37148437824486309776376151193609011574161251598260326079674640004454538006905, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 33454900774104007769969016189821087782283714161880211047939619436989795347801, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 36425421224276552298414736397412677818282402615721950332016807300362625905583, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 1337077593110557973090688680959142800956605843938429806061275470655974753124, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "k-reuse", "r": 29832083834888364043701852156252027748626525907576708747993389766406540354012, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1Kr6QSydW9bFQG1mXiPNNu6WpJGmUa9i1g", "value_sats": 183433614389, "usd": 108541338.31, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1KNm4K8GUK8sMoxc2Z3zU8Uv5FDVjrA72p", "value_sats": 143449317517, "usd": 84881830.16, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "18F838WD5oMiH5Rg7YWA1KMXwDUDSNq9R8", "value_sats": 50050000000, "usd": 29615586.0, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1LYhaUGjRARNF2nHit3vy9uLKbvxMffzpW", "value_sats": 44589421997, "usd": 26384452.78, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1KbDEg1tDz2ErYgaDbaDhhawnLrSQFaFx5", "value_sats": 42669993418, "usd": 25248688.51, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1NfJSiqBw4fb74KgVQrPsk5W5aqitAD1Xv", "value_sats": 27777322414, "usd": 16436397.22, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1NpkQ8qGerbVsxvZ5vcqSpbYGBQDQtYTXF", "value_sats": 27679782710, "usd": 16378681.03, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1MZwhQkkt9wy8Mwm4rx5W3AYiDCJLasffn", "value_sats": 27285318414, "usd": 16145268.61, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1Lk8X7JtwfcrzgXhouC38eoX1bCMVVnSZh", "value_sats": 26538010410, "usd": 15703071.52, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1NYWyTztZW8VX8BGR1yWzMXYfzM3BDVE8N", "value_sats": 25480000000, "usd": 15077025.6, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1G47mSr3oANXMafVrR8UC4pzV7FEAzo3r9", "value_sats": 23172504527, "usd": 13711634.38, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1GrwDkr33gT6LuumniYjKEGjTLhsL5kmqC", "value_sats": 21694205719, "usd": 12836895.41, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1AQLXAB6aXSVbRMjbhSBudLf1kcsbWSEjg", "value_sats": 16549522054, "usd": 9792683.19, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "16MrRM5s4kGUBgK9CJbJGiH5dLQMMs84kU", "value_sats": 15428126571, "usd": 9129131.05, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "legacy-mover", "addr": "1FWQiwK27EnGXb6BiBMRLJvunJQZZPMcGd", "value_sats": 13321508489, "usd": 7882603.0, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "sniper-pass", "pass_ts": "2026-11-25T22:06:03Z", "mempool_txids": 12000, "txs_decoded": 11986, "p2pkh_inputs": 833, "mempool_r": 833, "bank_r": 20277, "bank_sigs": 20277, "depth": 24, "reuse_r": 560, "verified_keys": 0, "spot_usd": 60167.0, "seconds": 45665.5, "ts_utc": "2026-11-25T22:06:03Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 24, "sample": 12000, "ts_utc": "2026-11-25T22:11:03Z"}
+{"event": "sniper-pass", "phase": "mempool-fetch", "n": 12000, "ts_utc": "2026-11-25T22:11:08Z"}
+{"event": "sniper-bank", "height": 977579, "block": "0000000000000000", "txids": 5986, "ts_utc": "2026-11-25T22:24:55Z"}
+{"event": "sniper-bank", "height": 977579, "p2pkh_sigs": 331, "ts_utc": "2026-11-25T22:31:19Z"}
+{"event": "sniper-bank", "height": 977578, "block": "0000000000000000", "txids": 3436, "ts_utc": "2026-11-25T22:31:20Z"}
+{"event": "sniper-bank", "height": 977578, "p2pkh_sigs": 1242, "ts_utc": "2026-11-25T22:35:12Z"}
+{"event": "sniper-bank", "height": 977577, "block": "0000000000000000", "txids": 4486, "ts_utc": "2026-11-25T22:35:13Z"}
+{"event": "sniper-bank", "height": 977577, "p2pkh_sigs": 744, "ts_utc": "2026-11-25T22:40:45Z"}
+{"event": "sniper-bank", "height": 977576, "block": "0000000000000000", "txids": 3038, "ts_utc": "2026-11-25T22:40:46Z"}
+{"event": "sniper-bank", "height": 977576, "p2pkh_sigs": 814, "ts_utc": "2026-11-25T22:44:15Z"}
+{"event": "sniper-bank", "height": 977575, "block": "0000000000000000", "txids": 4387, "ts_utc": "2026-11-25T22:44:17Z"}
+{"event": "sniper-bank", "height": 977575, "p2pkh_sigs": 434, "ts_utc": "2026-11-25T22:49:13Z"}
+{"event": "sniper-bank", "height": 977574, "block": "0000000000000000", "txids": 4070, "ts_utc": "2026-11-25T22:49:14Z"}
+{"event": "sniper-bank", "height": 977574, "p2pkh_sigs": 545, "ts_utc": "2026-11-25T22:53:47Z"}
+{"event": "sniper-bank", "height": 977573, "block": "0000000000000000", "txids": 4625, "ts_utc": "2026-11-25T22:53:48Z"}
+{"event": "sniper-bank", "height": 977573, "p2pkh_sigs": 776, "ts_utc": "2026-11-25T22:59:02Z"}
+{"event": "sniper-bank", "height": 977572, "block": "0000000000000000", "txids": 7638, "ts_utc": "2026-11-25T22:59:03Z"}
+{"event": "sniper-bank", "height": 977572, "p2pkh_sigs": 123, "ts_utc": "2026-11-25T23:07:44Z"}
+{"event": "sniper-bank", "height": 977571, "block": "0000000000000000", "txids": 3498, "ts_utc": "2026-11-25T23:07:45Z"}
+{"event": "sniper-bank", "height": 977571, "p2pkh_sigs": 1043, "ts_utc": "2026-11-25T23:11:45Z"}
+{"event": "sniper-bank", "height": 977570, "block": "0000000000000000", "txids": 6410, "ts_utc": "2026-11-25T23:11:47Z"}
+{"event": "sniper-bank", "height": 977570, "p2pkh_sigs": 201, "ts_utc": "2026-11-25T23:19:02Z"}
+{"event": "sniper-bank", "height": 977569, "block": "0000000000000000", "txids": 3260, "ts_utc": "2026-11-25T23:19:03Z"}
+{"event": "sniper-bank", "height": 977569, "p2pkh_sigs": 1241, "ts_utc": "2026-11-25T23:22:41Z"}
+{"event": "sniper-bank", "height": 977568, "block": "0000000000000000", "txids": 5192, "ts_utc": "2026-11-25T23:22:42Z"}
+{"event": "sniper-bank", "height": 977568, "p2pkh_sigs": 770, "ts_utc": "2026-11-25T23:28:43Z"}
+{"event": "sniper-bank", "height": 977567, "block": "0000000000000000", "txids": 5095, "ts_utc": "2026-11-25T23:28:44Z"}
+{"event": "sniper-bank", "height": 977567, "p2pkh_sigs": 537, "ts_utc": "2026-11-25T23:34:33Z"}
+{"event": "sniper-bank", "height": 977566, "block": "0000000000000000", "txids": 3438, "ts_utc": "2026-11-25T23:34:34Z"}
+{"event": "sniper-bank", "height": 977566, "p2pkh_sigs": 709, "ts_utc": "2026-11-25T23:38:38Z"}
+{"event": "sniper-bank", "height": 977565, "block": "0000000000000000", "txids": 3201, "ts_utc": "2026-11-25T23:38:39Z"}
+{"event": "sniper-bank", "height": 977565, "p2pkh_sigs": 1383, "ts_utc": "2026-11-25T23:42:14Z"}
+{"event": "sniper-bank", "height": 977564, "block": "0000000000000000", "txids": 6802, "ts_utc": "2026-11-25T23:42:16Z"}
+{"event": "sniper-bank", "height": 977564, "p2pkh_sigs": 221, "ts_utc": "2026-11-25T23:49:57Z"}
+{"event": "sniper-bank", "height": 977563, "block": "0000000000000000", "txids": 5762, "ts_utc": "2026-11-25T23:49:59Z"}
+{"event": "sniper-bank", "height": 977563, "p2pkh_sigs": 439, "ts_utc": "2026-11-25T23:56:09Z"}
+{"event": "sniper-bank", "height": 977562, "block": "0000000000000000", "txids": 3935, "ts_utc": "2026-11-25T23:56:10Z"}
+{"event": "sniper-bank", "height": 977562, "p2pkh_sigs": 929, "ts_utc": "2026-11-26T00:00:31Z"}
+{"event": "sniper-bank", "height": 977561, "block": "0000000000000000", "txids": 3237, "ts_utc": "2026-11-26T00:00:32Z"}
+{"event": "sniper-bank", "height": 977561, "p2pkh_sigs": 1020, "ts_utc": "2026-11-26T00:04:47Z"}
+{"event": "sniper-bank", "height": 977560, "block": "0000000000000000", "txids": 6789, "ts_utc": "2026-11-26T00:04:49Z"}
+{"event": "sniper-bank", "height": 977560, "p2pkh_sigs": 244, "ts_utc": "2026-11-26T00:12:36Z"}
+{"event": "sniper-bank", "height": 977559, "block": "0000000000000000", "txids": 3412, "ts_utc": "2026-11-26T00:12:37Z"}
+{"event": "sniper-bank", "height": 977559, "p2pkh_sigs": 704, "ts_utc": "2026-11-26T00:16:35Z"}
+{"event": "sniper-bank", "height": 977558, "block": "0000000000000000", "txids": 7452, "ts_utc": "2026-11-26T00:16:37Z"}
+{"event": "sniper-bank", "height": 977558, "p2pkh_sigs": 228, "ts_utc": "2026-11-26T00:24:26Z"}
+{"event": "sniper-bank", "height": 977557, "block": "0000000000000000", "txids": 5876, "ts_utc": "2026-11-26T00:24:28Z"}
+{"event": "sniper-bank", "height": 977557, "p2pkh_sigs": 638, "ts_utc": "2026-11-26T00:30:55Z"}
+{"event": "sniper-bank", "height": 977556, "block": "0000000000000000", "txids": 3413, "ts_utc": "2026-11-26T00:30:56Z"}
+{"event": "sniper-bank", "height": 977556, "p2pkh_sigs": 1160, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 44795240365309367311215256360004622275218795592853876794479990287418033825425, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 111018681985283046931456403353225197024726785085777140776323904447973792295278, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 76366211066824575537776520540565414779917965849218718634313366269473231347341, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 110311234454109438658572572530993859344637668731215527140717745312225937942405, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 68501389069430631865263860675632926975138671091681624678102697836928832048923, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 34665666472939390973430924134521905330958405100337788274754924912507076758083, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 81110851748982968410247108518551885527683102643721556528073814137561663772977, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 30360072037618711521435640624142601132019084474551411530383611426786974757935, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 871691716019001224262942647365547382882109828041146391329740397918202684020, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 83342241097607137996169371382886120258785586490699686344306256016459499300193, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 24680803127239338673354418404928539517449325105557651991660687673169847893494, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 3347919755547064037342354522965863527861243777378745861022703448144901645662, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 90558459401705264773340693105524019976543567976082787028990177406942768948459, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 82449114599112750564740353165667869574808355717293692065016725782121787581110, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 27448549451696880249966946456562605510240996379177428281060750313572961049904, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 46373178338236570525917616214394817274208560196398778624314441779141709183035, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 102491178270987760306540635855498929757375801033947971608013228704138191684207, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 11705010505626040831744254279387976045950046879102823284654454356600021478693, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 19512127824451817701601215776404853356850739420851121728670405807126739197256, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 115350773767256937510139884121648346570503929030888743004271913843918133100749, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 106174267752724069577531918324767675559206632493344528493173072640609521398338, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 36962744304496785322344366692360593780021380275941725175971301938319526375633, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 26706069324048865259524045477715409164600485378603611129042895175028767519978, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 4265835379466361255745352674545997798177277387738550690854149619630187491606, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 26862160581714967803527039610590002842340997195975891805966552113452818212319, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 30906609888082972938795468573113382593101049352555055296202047558717404635555, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 59113190693266468905987748327659014851957622871359880020975643501962294625691, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 99680106211516878992254350035260470302268979767462006368782928532714722465758, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 88179297291291839709799856547214224204780729770763264646685333360785933273131, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 107513682476015289904739614274430610964888594658690841209583892508314514071097, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 46439061674043149686248591135793211617955800252499902989383155973059855904425, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 53314356965194962674447900092961725220389428619435601906520323082896186882915, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 41256886641080526011007267145898072641960867331195496548831057366612804417679, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 49411479288515216884279444445414394286430625308233815767466596452268299742935, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 42271236782343612924727953200066868672913622643234986223108348814110792748572, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 14963634233654165946077523929085140720211952046864972251314494051874381025821, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 20618959377011436625063428676738093547773216248552064846397316970347810085029, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 114671154607242711787010204198393121188911772789345708931920726140875731515691, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 102661007363736509373455582066829310163862512439588187915508994154594198371210, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "k-reuse", "r": 70453977923637574595456604086235673381231515197634518215464494337385818163291, "recover_failed": "fromhex() argument must be str or bytes-like, not NoneType", "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1Kr6QSydW9bFQG1mXiPNNu6WpJGmUa9i1g", "value_sats": 56925130017, "usd": 33683737.93, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1KNm4K8GUK8sMoxc2Z3zU8Uv5FDVjrA72p", "value_sats": 53449706211, "usd": 31627260.16, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1NpkQ8qGerbVsxvZ5vcqSpbYGBQDQtYTXF", "value_sats": 38836331056, "usd": 22980233.81, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1F3Cpgben5uRAMptnPRL9coAbKp9YmWqfb", "value_sats": 27975198824, "usd": 16553484.65, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1GrwDkr33gT6LuumniYjKEGjTLhsL5kmqC", "value_sats": 27301406128, "usd": 16154788.03, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "15yf6rtnQwdNz7nuCPUhUECCcpYzEyQo6q", "value_sats": 24999999232, "usd": 14792999.55, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1MZwhQkkt9wy8Mwm4rx5W3AYiDCJLasffn", "value_sats": 24474376508, "usd": 14481978.07, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1LYhaUGjRARNF2nHit3vy9uLKbvxMffzpW", "value_sats": 23106498078, "usd": 13672577.04, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1Mb89S3LJWsvBXnUmV44dEdmJVixrqfHLD", "value_sats": 18500000000, "usd": 10946820.0, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "15DomY3arDPw5jD658Mbf3AY3wT3YCDmW2", "value_sats": 18059986500, "usd": 10686455.21, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1239bPBSAStHJ3PxyApe5ywXtdwvWU9L35", "value_sats": 16307262666, "usd": 9649333.46, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1AQv2HX5fqnBatKuoM7geemirZPrnbQ4tx", "value_sats": 14962500000, "usd": 8853610.5, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1AQLXAB6aXSVbRMjbhSBudLf1kcsbWSEjg", "value_sats": 10642570061, "usd": 6297421.56, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1QHDy8M5HADdb7RGhPzTgUsM4HxabCD9LY", "value_sats": 9682894312, "usd": 5729562.22, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "legacy-mover", "addr": "1G47mSr3oANXMafVrR8UC4pzV7FEAzo3r9", "value_sats": 7406593836, "usd": 4382629.7, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "sniper-pass", "pass_ts": "2026-11-26T00:34:50Z", "mempool_txids": 12000, "txs_decoded": 11998, "p2pkh_inputs": 173, "mempool_r": 173, "bank_r": 16476, "bank_sigs": 16476, "depth": 24, "reuse_r": 158, "verified_keys": 0, "spot_usd": 60740.0, "seconds": 8627.1, "ts_utc": "2026-11-26T00:34:50Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 24, "sample": 12000, "ts_utc": "2026-11-26T00:39:50Z"}
+{"event": "sniper-pass", "phase": "mempool-fetch", "n": 12000, "ts_utc": "2026-11-26T00:39:55Z"}
+{"event": "sniper-bank", "height": 977602, "block": "0000000000000000", "txids": 4191, "ts_utc": "2026-11-26T00:54:45Z"}
+{"event": "sniper-bank", "height": 977602, "p2pkh_sigs": 823, "ts_utc": "2026-11-26T00:59:19Z"}
+{"event": "sniper-bank", "height": 977601, "block": "0000000000000000", "txids": 1705, "ts_utc": "2026-11-26T00:59:20Z"}
+{"event": "sniper-bank", "height": 977601, "p2pkh_sigs": 379, "ts_utc": "2026-11-26T01:01:30Z"}
+{"event": "sniper-bank", "height": 977600, "block": "0000000000000000", "txids": 7344, "ts_utc": "2026-11-26T01:01:31Z"}
+{"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-11-29T18:36:34Z"}
