@@ -358,3 +358,28 @@
 {"event": "sniper-bank", "height": 977601, "p2pkh_sigs": 379, "ts_utc": "2026-11-26T01:01:30Z"}
 {"event": "sniper-bank", "height": 977600, "block": "0000000000000000", "txids": 7344, "ts_utc": "2026-11-26T01:01:31Z"}
 {"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-11-29T18:36:34Z"}
+{"event": "circuit", "circuit": "nym443f312de8", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978105, "ts_utc": "2026-11-29T18:36:52Z"}
+{"event": "pass", "circuit": "nym443f312de8", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-29T18:49:21Z"}
+{"event": "address-watch", "circuit": "nym443f312de8", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-29T18:49:25Z"}
+{"event": "circuit", "circuit": "nymcef1a1a54a", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978105, "ts_utc": "2026-11-29T18:50:29Z"}
+{"event": "pass", "circuit": "nymcef1a1a54a", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-29T19:05:23Z"}
+{"event": "address-watch", "circuit": "nymcef1a1a54a", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-29T19:05:25Z"}
+{"event": "circuit", "circuit": "nymb9c6c75ccb", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978105, "ts_utc": "2026-11-29T19:06:37Z"}
+{"event": "pass", "circuit": "nymb9c6c75ccb", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-29T19:17:58Z"}
+{"event": "address-watch", "circuit": "nymb9c6c75ccb", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-29T19:18:01Z"}
+{"event": "circuit", "circuit": "nym7c69ce6fce", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978107, "ts_utc": "2026-11-29T19:19:06Z"}
+{"event": "pass", "circuit": "nym7c69ce6fce", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-29T19:27:58Z"}
+{"event": "address-watch", "circuit": "nym7c69ce6fce", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-29T19:28:00Z"}
+{"event": "circuit", "circuit": "nym5c648ef03c", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978108, "ts_utc": "2026-11-29T19:29:04Z"}
+{"event": "pass", "circuit": "nym5c648ef03c", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-29T19:38:20Z"}
+{"event": "address-watch", "circuit": "nym5c648ef03c", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-29T19:38:22Z"}
+{"event": "circuit", "circuit": "nymf139280b11", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978109, "ts_utc": "2026-11-29T19:39:27Z"}
+{"event": "pass", "circuit": "nymf139280b11", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-29T19:49:21Z"}
+{"event": "address-watch", "circuit": "nymf139280b11", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-29T19:49:23Z"}
+{"event": "circuit", "circuit": "nym7a9ec17e8f", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978109, "ts_utc": "2026-11-29T19:50:27Z"}
+{"event": "pass", "circuit": "nym7a9ec17e8f", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-29T20:00:50Z"}
+{"event": "address-watch", "circuit": "nym7a9ec17e8f", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-29T20:00:53Z"}
+{"event": "circuit", "circuit": "nymd06fd52a87", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978109, "ts_utc": "2026-11-29T20:01:57Z"}
+{"event": "pass", "circuit": "nymd06fd52a87", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-11-29T20:16:29Z"}
+{"event": "address-watch", "circuit": "nymd06fd52a87", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-11-29T20:16:34Z"}
+{"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-11-30T16:18:17Z"}
