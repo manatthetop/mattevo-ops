@@ -427,3 +427,17 @@
 {"event": "address-watch", "circuit": "nym06fc0dcefb", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-01T17:01:32Z"}
 {"event": "circuit", "circuit": "nym294dca43bb", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978356, "ts_utc": "2026-12-01T17:02:41Z"}
 {"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-01T17:14:23Z"}
+{"event": "circuit", "circuit": "nym2a7993a788", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978357, "ts_utc": "2026-12-01T17:14:35Z"}
+{"event": "pass", "circuit": "nym2a7993a788", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-01T17:23:20Z"}
+{"event": "address-watch", "circuit": "nym2a7993a788", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-01T17:23:22Z"}
+{"event": "circuit", "circuit": "nyma231841724", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978358, "ts_utc": "2026-12-01T17:24:26Z"}
+{"event": "pass", "circuit": "nyma231841724", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-01T17:31:49Z"}
+{"event": "address-watch", "circuit": "nyma231841724", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-01T17:31:51Z"}
+{"event": "circuit", "circuit": "nym28aca0b54e", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978360, "ts_utc": "2026-12-01T17:32:54Z"}
+{"event": "pass", "circuit": "nym28aca0b54e", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-01T17:41:14Z"}
+{"event": "address-watch", "circuit": "nym28aca0b54e", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-01T17:41:17Z"}
+{"event": "circuit", "circuit": "nym3a9dc4f92d", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978360, "ts_utc": "2026-12-01T17:42:22Z"}
+{"event": "pass", "circuit": "nym3a9dc4f92d", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-01T17:51:17Z"}
+{"event": "address-watch", "circuit": "nym3a9dc4f92d", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-01T17:51:19Z"}
+{"event": "circuit", "circuit": "nym3d0aad0e34", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978361, "ts_utc": "2026-12-01T17:52:43Z"}
+{"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-02T00:05:57Z"}
