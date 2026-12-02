@@ -441,3 +441,28 @@
 {"event": "address-watch", "circuit": "nym3a9dc4f92d", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-01T17:51:19Z"}
 {"event": "circuit", "circuit": "nym3d0aad0e34", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978361, "ts_utc": "2026-12-01T17:52:43Z"}
 {"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-02T00:05:57Z"}
+{"event": "circuit", "circuit": "nym139e4f6556", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978397, "ts_utc": "2026-12-02T00:07:09Z"}
+{"event": "pass", "circuit": "nym139e4f6556", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T00:17:01Z"}
+{"event": "address-watch", "circuit": "nym139e4f6556", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T00:17:03Z"}
+{"event": "circuit", "circuit": "nymf68daac56f", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978397, "ts_utc": "2026-12-02T00:18:07Z"}
+{"event": "pass", "circuit": "nymf68daac56f", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T00:26:35Z"}
+{"event": "address-watch", "circuit": "nymf68daac56f", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T00:26:36Z"}
+{"event": "circuit", "circuit": "nym2e0900c9bd", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978397, "ts_utc": "2026-12-02T00:27:41Z"}
+{"event": "pass", "circuit": "nym2e0900c9bd", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T00:35:24Z"}
+{"event": "address-watch", "circuit": "nym2e0900c9bd", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T00:35:26Z"}
+{"event": "circuit", "circuit": "nymbc0e3b9f94", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978397, "ts_utc": "2026-12-02T00:36:30Z"}
+{"event": "pass", "circuit": "nymbc0e3b9f94", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T00:43:59Z"}
+{"event": "address-watch", "circuit": "nymbc0e3b9f94", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T00:44:01Z"}
+{"event": "circuit", "circuit": "nymb7a16ead90", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978397, "ts_utc": "2026-12-02T00:45:08Z"}
+{"event": "pass", "circuit": "nymb7a16ead90", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T00:55:03Z"}
+{"event": "address-watch", "circuit": "nymb7a16ead90", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T00:55:05Z"}
+{"event": "circuit", "circuit": "nym67d211d03c", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978398, "ts_utc": "2026-12-02T00:56:10Z"}
+{"event": "pass", "circuit": "nym67d211d03c", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T01:07:06Z"}
+{"event": "address-watch", "circuit": "nym67d211d03c", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T01:07:09Z"}
+{"event": "circuit", "circuit": "nymd38f49a215", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978400, "ts_utc": "2026-12-02T01:08:14Z"}
+{"event": "pass", "circuit": "nymd38f49a215", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T01:21:42Z"}
+{"event": "address-watch", "circuit": "nymd38f49a215", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T01:21:44Z"}
+{"event": "circuit", "circuit": "nymd7a003f4c0", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978403, "ts_utc": "2026-12-02T01:22:56Z"}
+{"event": "pass", "circuit": "nymd7a003f4c0", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T01:32:07Z"}
+{"event": "address-watch", "circuit": "nymd7a003f4c0", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T01:32:09Z"}
+{"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-02T15:16:21Z"}
