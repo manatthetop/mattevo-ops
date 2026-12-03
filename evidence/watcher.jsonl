@@ -466,3 +466,28 @@
 {"event": "pass", "circuit": "nymd7a003f4c0", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T01:32:07Z"}
 {"event": "address-watch", "circuit": "nymd7a003f4c0", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T01:32:09Z"}
 {"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-02T15:16:21Z"}
+{"event": "circuit", "circuit": "nym1c32497223", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978486, "ts_utc": "2026-12-02T15:16:33Z"}
+{"event": "pass", "circuit": "nym1c32497223", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T15:24:25Z"}
+{"event": "address-watch", "circuit": "nym1c32497223", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T15:24:27Z"}
+{"event": "circuit", "circuit": "nym1f3ef78835", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978486, "ts_utc": "2026-12-02T15:25:32Z"}
+{"event": "pass", "circuit": "nym1f3ef78835", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T15:33:44Z"}
+{"event": "address-watch", "circuit": "nym1f3ef78835", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T15:33:46Z"}
+{"event": "circuit", "circuit": "nymf97ed542fa", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978487, "ts_utc": "2026-12-02T15:34:50Z"}
+{"event": "pass", "circuit": "nymf97ed542fa", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T15:42:30Z"}
+{"event": "address-watch", "circuit": "nymf97ed542fa", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T15:42:32Z"}
+{"event": "circuit", "circuit": "nym825b7a69ef", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978489, "ts_utc": "2026-12-02T15:43:37Z"}
+{"event": "pass", "circuit": "nym825b7a69ef", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T15:53:48Z"}
+{"event": "address-watch", "circuit": "nym825b7a69ef", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T15:53:51Z"}
+{"event": "circuit", "circuit": "nym7f22402db5", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978490, "ts_utc": "2026-12-02T15:54:55Z"}
+{"event": "pass", "circuit": "nym7f22402db5", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T16:05:11Z"}
+{"event": "address-watch", "circuit": "nym7f22402db5", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T16:05:13Z"}
+{"event": "circuit", "circuit": "nym974f7c71dd", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978490, "ts_utc": "2026-12-02T16:06:19Z"}
+{"event": "pass", "circuit": "nym974f7c71dd", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T16:16:20Z"}
+{"event": "address-watch", "circuit": "nym974f7c71dd", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T16:16:22Z"}
+{"event": "circuit", "circuit": "nym975e719fc2", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978490, "ts_utc": "2026-12-02T16:17:26Z"}
+{"event": "pass", "circuit": "nym975e719fc2", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T16:25:44Z"}
+{"event": "address-watch", "circuit": "nym975e719fc2", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T16:25:46Z"}
+{"event": "circuit", "circuit": "nymbddd23f2b0", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978490, "ts_utc": "2026-12-02T16:26:57Z"}
+{"event": "pass", "circuit": "nymbddd23f2b0", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-02T16:41:38Z"}
+{"event": "address-watch", "circuit": "nymbddd23f2b0", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-02T16:41:43Z"}
+{"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-03T16:16:23Z"}
