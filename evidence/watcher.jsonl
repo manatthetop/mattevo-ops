@@ -512,3 +512,20 @@
 {"event": "pass", "circuit": "nymfb6e5fd320", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-03T17:28:36Z"}
 {"event": "address-watch", "circuit": "nymfb6e5fd320", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-03T17:28:38Z"}
 {"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-03T18:40:55Z"}
+{"event": "circuit", "circuit": "nym6752611049", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978656, "ts_utc": "2026-12-03T18:41:15Z"}
+{"event": "pass", "circuit": "nym6752611049", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-03T18:48:21Z"}
+{"event": "address-watch", "circuit": "nym6752611049", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-03T18:48:23Z"}
+{"event": "circuit", "circuit": "nymc2881a6e2c", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978656, "ts_utc": "2026-12-03T18:49:26Z"}
+{"event": "pass", "circuit": "nymc2881a6e2c", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-03T18:58:16Z"}
+{"event": "address-watch", "circuit": "nymc2881a6e2c", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-03T18:58:19Z"}
+{"event": "circuit", "circuit": "nym5d79e3338f", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978656, "ts_utc": "2026-12-03T19:00:26Z"}
+{"event": "pass", "circuit": "nym5d79e3338f", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-03T19:10:53Z"}
+{"event": "address-watch", "circuit": "nym5d79e3338f", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-03T19:10:56Z"}
+{"event": "circuit", "circuit": "nymad4fa4c32a", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978657, "ts_utc": "2026-12-03T19:12:02Z"}
+{"event": "pass", "circuit": "nymad4fa4c32a", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-03T19:21:51Z"}
+{"event": "address-watch", "circuit": "nymad4fa4c32a", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-03T19:21:53Z"}
+{"event": "circuit", "circuit": "nymc0f8dfdd1c", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978657, "ts_utc": "2026-12-03T19:22:58Z"}
+{"event": "pass", "circuit": "nymc0f8dfdd1c", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-03T19:33:59Z"}
+{"event": "address-watch", "circuit": "nymc0f8dfdd1c", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-03T19:34:02Z"}
+{"event": "circuit", "circuit": "nymf3b7aad1aa", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978658, "ts_utc": "2026-12-03T19:35:06Z"}
+{"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-04T15:27:38Z"}
