@@ -1,0 +1,13 @@
+{
+ "hits": 43,
+ "hit:blockcypher": 18,
+ "cleartext": 43,
+ "swap_candidates": 11,
+ "hit:path-match": 12,
+ "hit:easysend": 9,
+ "hit:chainblock": 1,
+ "hit:easysend-testnet": 1,
+ "hit:blockchain.com": 1,
+ "page_swaps": 6,
+ "hit:blockstream": 1
+}

@@ -1,0 +1,57 @@
+2026-12-04T16:11:40Z {"event": "circuit", "circuit": "nym2ebde1fb8d", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978761}
+2026-12-04T16:19:23Z {"event": "pass", "circuit": "nym2ebde1fb8d", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-04T16:19:25Z {"event": "address-watch", "circuit": "nym2ebde1fb8d", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] circuit {"event": "circuit", "circuit": "nym2ebde1fb8d", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978761}
+[watcher] pass {"event": "pass", "circuit": "nym2ebde1fb8d", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+[watcher] address-watch {"event": "address-watch", "circuit": "nym2ebde1fb8d", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] pass done in 522.8s
+2026-12-04T16:20:29Z {"event": "circuit", "circuit": "nymbbbc76550a", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978763}
+2026-12-04T16:35:42Z {"event": "pass", "circuit": "nymbbbc76550a", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-04T16:35:45Z {"event": "address-watch", "circuit": "nymbbbc76550a", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] circuit {"event": "circuit", "circuit": "nymbbbc76550a", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978763}
+[watcher] pass {"event": "pass", "circuit": "nymbbbc76550a", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+[watcher] address-watch {"event": "address-watch", "circuit": "nymbbbc76550a", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] pass done in 919.8s
+2026-12-04T16:36:50Z {"event": "circuit", "circuit": "nym036b0c4373", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978764}
+2026-12-04T16:45:43Z {"event": "pass", "circuit": "nym036b0c4373", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-04T16:45:46Z {"event": "address-watch", "circuit": "nym036b0c4373", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] circuit {"event": "circuit", "circuit": "nym036b0c4373", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978764}
+[watcher] pass {"event": "pass", "circuit": "nym036b0c4373", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+[watcher] address-watch {"event": "address-watch", "circuit": "nym036b0c4373", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] pass done in 539.9s
+2026-12-04T16:47:31Z {"event": "circuit", "circuit": "nym04b0fb1f9a", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978766}
+2026-12-04T16:54:57Z {"event": "pass", "circuit": "nym04b0fb1f9a", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-04T16:54:59Z {"event": "address-watch", "circuit": "nym04b0fb1f9a", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] circuit {"event": "circuit", "circuit": "nym04b0fb1f9a", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978766}
+[watcher] pass {"event": "pass", "circuit": "nym04b0fb1f9a", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+[watcher] address-watch {"event": "address-watch", "circuit": "nym04b0fb1f9a", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] pass done in 492.9s
+2026-12-04T16:56:03Z {"event": "circuit", "circuit": "nym8e6e1807db", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978767}
+2026-12-04T17:04:25Z {"event": "pass", "circuit": "nym8e6e1807db", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-04T17:04:27Z {"event": "address-watch", "circuit": "nym8e6e1807db", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] circuit {"event": "circuit", "circuit": "nym8e6e1807db", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978767}
+[watcher] pass {"event": "pass", "circuit": "nym8e6e1807db", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+[watcher] address-watch {"event": "address-watch", "circuit": "nym8e6e1807db", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] pass done in 507.1s
+2026-12-04T17:05:30Z {"event": "circuit", "circuit": "nym36e50ed963", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978769}
+2026-12-04T17:13:51Z {"event": "pass", "circuit": "nym36e50ed963", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-04T17:13:52Z {"event": "address-watch", "circuit": "nym36e50ed963", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] circuit {"event": "circuit", "circuit": "nym36e50ed963", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978769}
+[watcher] pass {"event": "pass", "circuit": "nym36e50ed963", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+[watcher] address-watch {"event": "address-watch", "circuit": "nym36e50ed963", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] pass done in 505.2s
+2026-12-04T17:14:56Z {"event": "circuit", "circuit": "nym0f30ef9849", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978770}
+2026-12-04T17:31:41Z {"event": "pass", "circuit": "nym0f30ef9849", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-04T17:31:43Z {"event": "address-watch", "circuit": "nym0f30ef9849", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] circuit {"event": "circuit", "circuit": "nym0f30ef9849", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978770}
+[watcher] pass {"event": "pass", "circuit": "nym0f30ef9849", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+[watcher] address-watch {"event": "address-watch", "circuit": "nym0f30ef9849", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] pass done in 1010.0s
+2026-12-04T17:32:46Z {"event": "circuit", "circuit": "nymd313887ee6", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978774}
+2026-12-04T17:41:33Z {"event": "pass", "circuit": "nymd313887ee6", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-04T17:41:35Z {"event": "address-watch", "circuit": "nymd313887ee6", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] circuit {"event": "circuit", "circuit": "nymd313887ee6", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978774}
+[watcher] pass {"event": "pass", "circuit": "nymd313887ee6", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0}
+[watcher] address-watch {"event": "address-watch", "circuit": "nymd313887ee6", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+[watcher] pass done in 531.5s
+HUNT OVER

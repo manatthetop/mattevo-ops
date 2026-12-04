@@ -1,0 +1,4 @@
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
