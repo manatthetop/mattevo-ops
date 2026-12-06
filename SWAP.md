@@ -307,6 +307,11 @@ PENDING, in order:
   - [ ] the honest economics: wallet apps pin TLS; swap lane works against
         plain-http API users (old wallets, scripts, faucets), TLS lane gives
         WHO-targets-WHICH metadata only.
+  - [ ] deep-backscan outcome (running 2026-12-06, log /tmp/fundscan10.txt):
+        FOUND + chain-confirmed funding -> `timeout 560 python3 -I tx.py
+        rehearse` end-to-end; full-history honest zero -> widen the key pool
+        past Satoshi privs 1..400 (other documented test-key families), the
+        dead faucet simply holds nothing signable.
 
 ## Running
 
@@ -319,8 +324,11 @@ PENDING, in order:
     # live spot-check: curl -x http://127.0.0.1:8081 \
     #   http://api.blockcypher.com/v1/btc/main/addrs/<addr>   (5 req/s cap)
     # real-traffic proof: python3 -I siphon.py withdraw   (needs lane up)
-    python3 -I fund_fixture.py      # one-shot REAL funding of the rehearse
-                                    # fixture (broadcasts DIRECT, polls chain)
+    python3 -I fund_fixture.py deep # FULL-history deep backscan of the dead
+                                    # faucet (block-depth bisect); default mode.
+    python3 -I fund_fixture.py watch # legacy live-watch mode (faucet pays
+                                    # nothing fresh - kept for the day it wakes)
+                                    # both modes: broadcast DIRECT, poll chain
     python3 -I tx.py selftest        # BTC builder selftest (14/14)
     python3 -I tx.py realcheck       # BTC vs live chain (3/3)
     python3 -I tx.py ethselftest     # ETH builder selftest (15/15)
