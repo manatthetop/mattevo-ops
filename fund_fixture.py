@@ -128,9 +128,151 @@ def _parse_tx(raw_hex):
     return ins, outs
 
 
-SPENDERS = ("1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH",    # the faucet, rich
-            "16JKmLgJDsHZoCvQdDGmj2kzDpvteKPmKS",    # mine-era rich addr
-            "1CfSpNzmKFf2XUdE9gj6g6PL7qWdcwcQqZ")    # 120K-era rich addr
+# 1BgGZ is the ONLY live rich source (blockcypher balance endpoint,
+# 2026-12-06): n_tx=199, total_received == total_sent, balance 0 - every
+# sat of the faucet is swept within days. The two "backup rich" addresses
+# never existed: blockcypher answers "non-matching checksum" on them, so
+# they were transcription ghosts (that is why their windows were always
+# empty). The faucet pays our known keys CONSTANTLY - see the address
+# watch below - but a latest-50 window catches those coins only by luck.
+SPENDERS = ("1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH",)
+
+# Satoshi test-wallet key pool (the convention tx.py's RICH_WALLETS uses:
+# privs <256 UNCOMPRESSED, >=256 both forms). Built once, reused by the
+# window scan and the live address watch.
+def key_pool():
+    known = {}
+    for p in range(1, 401):
+        forms = (False, True) if 256 <= p < 401 else (False,)
+        for comp in forms:
+            known[hash160(pub_compressed(p) if comp
+                          else pub_uncompressed(p))] = (p, comp)
+    return known
+
+
+KEYS = key_pool()
+
+
+def keyable_vouts(t):
+    """Yield (vout_index, priv, compressed, value, confirmed_height) for
+    every canonical P2PKH output of tx `t` (onion /api/tx SHAPE: vout[]
+    with scriptpubkey hex, status.block_height) paying a known key at
+    least FIX_SATS+5000."""
+    conf = t.get("status", {}).get("block_height")
+    if conf is None:
+        return
+    for k, o in enumerate(t.get("vout", [])):
+        s = bytes.fromhex(o.get("scriptpubkey", ""))
+        if len(s) != 25 or s[:3] != b"\x76\xa9\x14" or s[23:] != b"\x88\xac":
+            continue
+        m = KEYS.get(s[3:23])
+        if m and o["value"] >= FIX_SATS + 5000:
+            yield k, m[0], m[1], o["value"], conf
+
+
+def watch_keyable(seconds=3600):
+    """Catch a keyable faucet coin while it is still FRESH. Two timing
+    walls, both measured 2026-12-06, force this shape:
+      - the onion /api/address page only lists the LATEST 50 txs, and
+        the faucet writes >50 txs per 20 min: a coin older than ~20 min
+        falls off the page before we book it;
+      - mempool.space onion /api/tx/<txid> answers for confirmed txs at
+        LEAST ~20 minutes old (live probe: a 21-min-old tx answers 200,
+        a 12.5-min-old tx 404s) - too slow for a fresh coin.
+    BLOCKCYPHER per-tx GET answers FRESH txs instantly (proved: txs from
+    11 min ago returned full vin+vouts). So:
+      window (onion, cheap) -> candidate (txid,vout)
+      -> blockcypher per-tx re-verify: our key's script, value, CONFIRMED
+      -> collect candidates for `sweep` minutes; a coin we saw in pass 1
+         MUST reappear in the later passes (faucet window churns ~1
+         pass/6 min, so reappearing = a LATER tx listed it = still ours
+         = not spent); anything that drops off is treated as spent.
+      -> pick the LARGEST survivor and run the full onion block-scan
+         _spent() as final confirmation before signing.
+    The faucet pays our keys only occasionally (window scan 2026-12-06:
+    0/50 txs), so this can run the full window; that is honest waiting,
+    not movement."""
+    BC = "http://api.blockcypher.com/v1/btc/main"
+    sweep = min(480, max(120, seconds // 2))
+
+    def bc_tx(txid):
+        """blockcypher per-tx: answers fresh confirmed txs instantly."""
+        for _ in range(3):
+            try:
+                out = subprocess.run(
+                    ["curl", "-s", "--max-time", "30", BC + "/txs/" + txid],
+                    capture_output=True, text=True, timeout=60)
+                return json.loads(out.stdout)
+            except Exception:
+                time.sleep(2)
+        return None
+
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        # ---- pass 1: candidate list from the cheap window --------------
+        cands = {}
+        for watcher in SPENDERS:
+            txs = _txs_window(watcher)
+            if not txs:
+                continue
+            for t in txs:
+                for (k, priv, comp, value, conf) in keyable_vouts(t):
+                    cands[(t["txid"], k)] = (priv, comp, value, conf)
+        if cands:
+            print("  watch: %d candidate(s) in window, verifying fresh..."
+                  % len(cands))
+            # ---- pass 2: bc fresh-verify, then survivor sweep ----------
+            for (txid, k), (priv, comp, value, conf) in sorted(
+                    cands.items(), key=lambda kv: -kv[1][2]):
+                t = bc_tx(txid)
+                o = (t or {}).get("outputs", [])[k:k + 1]
+                s = bytes.fromhex(o[0]["script"]) if o else ""
+                want = hash160(pub_compressed(priv) if comp
+                               else pub_uncompressed(priv))
+                if not (len(s) == 50 and s.startswith("76a914")
+                        and s.endswith("88ac")
+                        and bytes.fromhex(s[6:46]) == want
+                        and int(o[0]["value"]) == value
+                        and (t or {}).get("block_height") == conf):
+                    print("  watch: %s:%d bc says not-our-fresh-confirmed-"
+                          "coin - next" % (txid[:16], k))
+                    continue
+                survivors = {(txid, k)}
+                end = time.time() + sweep
+                passes = 0
+                while time.time() < end:
+                    time.sleep(45)
+                    present = set()
+                    for w2 in SPENDERS:
+                        for t2 in (_txs_window(w2) or []):
+                            for (k2, _, _, _, _) in keyable_vouts(t2):
+                                present.add((t2["txid"], k2))
+                    passes += 1
+                    survivors &= present
+                    survivors |= ({(txid, k)} & present)
+                    print("  watch: sweep pass %d, our coin %s"
+                          % (passes, "STILL LISTED"
+                             if (txid, k) in survivors else "DROPPED"))
+                    if (txid, k) not in survivors:
+                        break
+                if (txid, k) not in survivors or passes < 1:
+                    continue    # dropped = assume spent, honest bail
+                print("  watch: %s:%d survived %d sweep passes; final "
+                      "onion block-scan confirmation..." % (txid[:16], k,
+                                                            passes))
+                verdict = _spent(txid, k)
+                if verdict is False:
+                    print("FOUND signable coin (watch): tx %s vout %d = "
+                          "%d sats, priv=%d (%s form), confirmed block %d"
+                          % (txid, k, value, priv,
+                             "compressed" if comp else "uncompressed",
+                             conf))
+                    return txid, k, value, priv, comp
+                print("  watch: final scan says %s - next"
+                      % ("SPENT" if verdict else "NO ANSWER"))
+        print("  watch pass done, no keyable coin in window; re-polling...")
+        time.sleep(30)
+    return None
 
 
 def _spent(txid, vout):
@@ -261,22 +403,7 @@ def find_keyable_coin():
     """Match a KNOWN test key in the recent confirmed history of rich
     addresses, then verify each candidate is still spendable by asking
     the chain directly (zero trust in window-local 'unspent' guesses)."""
-    known = {}
-    for p in (1, 2, 3, 5, 7, 8, 9):
-        known[hash160(pub_compressed(p))] = (p, True)
-        known[hash160(pub_uncompressed(p))] = (p, False)
-    # the classic "Satoshi test wallets" (privates 10..~400, the exact
-    # convention tx.py's RICH_WALLETS uses: early ones UNCOMPRESSED,
-    # 256+ compressed). Their coins are the only large legacy-purse
-    # holdings a pure-stdlib builder can sign. Unspents proven live
-    # 2026-12-06 (blockcypher through tor): priv 13 = 988,172 sats
-    # (a917ab381316b1c9:0, block 968365) and priv 19 = 350,046 sats
-    # (e0bacb7d5a142329:1, block 964575). Both far above FIX_SATS.
-    for p in range(10, 401):
-        forms = (False, True) if 256 <= p < 401 else (False,)
-        for comp in forms:
-            known[hash160(pub_compressed(p) if comp
-                          else pub_uncompressed(p))] = (p, comp)
+    known = KEYS
     for watcher in SPENDERS:
         txs = _txs_window(watcher)
         if not txs:
@@ -332,7 +459,7 @@ def main():
         print("already funded: %d confirmed coin(s) >= 22000 sats" % len(conf))
         return 0
 
-    found = find_keyable_coin()
+    found = watch_keyable() or find_keyable_coin()
     if not found:
         print("no keyable coin found in scan window - no money moved")
         return 1

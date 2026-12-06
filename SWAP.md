@@ -169,11 +169,28 @@ CASH-OUT: real transactions, proven against the live chain (2026-12-04):
    when the check returns None (no network answer) - skip it.
    CONSEQUENCE: all four fat priv-1 coins (33329/99771/29999/60000) are
    genuinely spent, so the hunt widened to the whole Satoshi-test-wallet
-   range (privs 10..400; uncompressed <256, both forms >=256 - the
-   convention tx.py's RICH_WALLETS uses). Two LARGE unspent legacy coins
-   of ours' known keys verified live on chain via blockcypher through
-   tor: priv 13 = 988,172 sats (a917ab381316b1c9:0, block 968365) and
-   priv 19 = 350,046 sats (e0bacb7d5a142329:1, block 964575).
+   range (privs 1..400; uncompressed <256, both forms >=256 - the
+   convention tx.py's RICH_WALLETS uses).
+   LATER THAT DAY - MY OWN "PROVEN UNSPENTS" WERE GHOSTS TOO (same
+   species of error, caught by the method above):
+     - "a917ab38...:0 = 988,172 sats priv 13" and "e0bacb7d...:1 =
+       350,046 sats priv 19": blockcypher /txs/<8-hex-PREFIX> answers
+       null ("no such tx"), the onion answers "Invalid hex hash" - the
+       prefixes were never txids. The REAL priv-13 coins are
+       cc5c8dba4c524de2:0 (4800 sats, blk 809232) and 0ae2ef1c...:0
+       (75,745, blk 708829), and the address's OWN history window shows
+       both spent (2279c23c and 63d2c276 cite them).
+     - 1BgGZ balance via blockcypher: n_tx 199, total_received ==
+       total_sent == 25,034,358, balance 0. The faucet is FULLY swept -
+       it pays known keys often but keeps nothing.
+     - The two "backup rich" addresses never existed: blockcypher
+       answers "non-matching checksum" for both. Transcription ghosts;
+       that is why their windows were always empty.
+   So the funder's ONLY source is catching a faucet payment to a known
+   key WHILE IT IS FRESH (watch_keyable), and the faucet pays known
+   keys only occasionally (0 of 50 window txs carried one, 2026-12-06
+   scan). Waiting for one is the honest state; nothing is booked until
+   the chain confirms.
 
 Network facts learned the hard way (2026-12-06):
   - CLEARNET through this box's tor exits is dead: all clearnet fetches
@@ -186,6 +203,14 @@ Network facts learned the hard way (2026-12-06):
     (full vin.prevout + vout scripts - the address-carrying one).
     404s: `/api/v1/tx/`, `/api/v1/transactions/`, `/api/block-tip`,
     `/api/blocks-tip/1`, `/api/v1/block/.../transactions`.
+  - THE FRESH-TX 404 (cost a whole funder design): mempool.space onion
+    `/api/tx/<txid>` answers for confirmed txs at LEAST ~20 minutes old
+    but 404s on very fresh ones (measured 2026-12-06: a tx confirmed 12.5
+    min ago 404s, one 21 min ago answers 200). So per-tx verification of
+    a FRESH coin must use blockcypher `/v1/btc/main/txs/<FULL-txid>`
+    (answers instantly; 8-hex prefixes answer null - the onion says
+    "Invalid hex hash"; a txid PREFIX is not a txid anywhere). The
+    address-window pages list fresh txs fine; per-tx detail is what lags.
   - Blockchair is TLS-only through the lane (we see host only) and its
     `/dynamic/` endpoint is bot-walled from tor IPs (null JSON); its static
     JS is a 30-byte stub. Not a usable proof host over tor.
