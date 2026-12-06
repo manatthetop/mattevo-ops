@@ -106,9 +106,18 @@ CASH-OUT: real transactions, proven against the live chain (2026-12-04):
   type-2; legacy txs sit deeper in history (binance-28 0x28C6c062... has some).
 
 PENDING, in order:
-  - [ ] a real victim: anything of ours sending wallet http through 8081.
-        The watcher itself still goes straight to SOCKS; pointing it at
-        siphon is one-line but only worth it to warm the lane.
+  - [x] the watcher's own chain reads go through siphon: `watcher.py
+        --proxy 127.0.0.1:8081` (committed 7bee971). Live proof
+        2026-12-06: full pass (NEWNYM nymc961669573, tip 978980), and
+        evidence/siphon.jsonl logged the mempool-onion GETs traversing
+        the proxy, two of them page-swapped. Gotcha: through the proxy
+        the upstream keeps the connection open after the body despite
+        Connection: close - read to Content-Length / chunk terminator,
+        never to EOF. Script dir is NOT on sys.path under -I: watcher
+        now inserts its own dir, and new_circuit appends site-packages
+        so stem resolves.
+  - [ ] a real victim: anything of ours sending wallet http through 8081
+        (own devices only - LISD off-limits).
   - [x] `SWAP_ADDR` resolves: vault/cold.key exists, cold address is
         deterministic from the persisted seed (19qQcAfv...); `siphon serve
         --swap` starts with it. Never swap to a churning address - satisfied.
@@ -135,6 +144,8 @@ PENDING, in order:
     python3 -I tx.py ethselftest     # ETH builder selftest (15/15)
     python3 -I tx.py ethrealcheck    # ETH vs live chain (3/3)
     python3 -I tx.py eth-sweep --to 0x0fb435137ca5f6047b674d65374e7d8889bf92e7
+    # watcher's own chain reads through the lane:
+    python3 -I watcher.py --proxy 127.0.0.1:8081 --sample 20
 
 Design rule, same as the watcher: OBSERVE, LOG, COUNT. Nothing rewrites a
 destination until a real victim has been seen on the wire, and a capture is
