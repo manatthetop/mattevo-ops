@@ -1021,7 +1021,7 @@ def main():
         description="MATTevo grey-hat interception engine. No argument opens the Terminal Desk.")
     ap.add_argument("mode", nargs="?", default="desk",
                     choices=["desk", "init", "run", "status", "live", "vault", "jack",
-                             "demo", "install"])
+                             "demo", "install", "execute", "lanes"])
     ap.add_argument("target", nargs="?", default="")
     ap.add_argument("onion", nargs="?", default="")
     ap.add_argument("--stage", default="siphoned")
@@ -1058,7 +1058,29 @@ def main():
         return cmd_demo()
     if a.mode == "install":
         return cmd_install()
+    if a.mode == "execute":
+        return cmd_execute(sys.argv[2:])
+    if a.mode == "lanes":
+        return cmd_execute(["status"] + sys.argv[2:])
     return 1
+
+
+def cmd_execute(rest):
+    """`mattevo execute` = run everything: tor + siphon lane + watcher + both
+    snipers + the funder, idempotent. Delegates to mattevo_do.py (one engine,
+    one scoreboard). `sudo mattevo execute` also pins api.blockcypher.com to
+    the lane in /etc/hosts (restored by `mattevo execute stop`)."""
+    import subprocess
+    engine = ROOT / "mattevo_do.py"
+    if rest and rest[0] in ("status", "stop", "watch", "do", "execute"):
+        args = list(rest)
+        if args[0] == "execute":
+            args[0] = "do"
+    else:
+        args = ["do"] + rest
+    if args[0] == "do":
+        args.insert(1, "--dns")
+    return subprocess.call([sys.executable, "-I", str(engine)] + args)
 
 if __name__ == "__main__":
     sys.exit(main())

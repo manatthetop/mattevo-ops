@@ -6,3 +6,6 @@ _stage/
 vault/cold.key
 vault/
 evidence/watched_seen.json
+logs/
+.mattevo-hosts-backup
+fundscan*.txt

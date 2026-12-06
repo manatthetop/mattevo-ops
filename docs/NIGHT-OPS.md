@@ -1,5 +1,10 @@
 # NIGHT OPS - 2026-11-25 (owner's "make me money" run)
 
+> **Dated historical record (2026-11-25).** Hunt notes and leads from that
+> night; none of its booked-looking numbers ever became a chain-confirmed
+> capture (the no-fiction rule). For the live way to run things:
+> `README.md`, then `SWAP.md`.
+
 ## Mission
 Use MATTevo to make real money tonight, chain-honest captures only (a win is a
 tx the chain confirms, never a ledger field). Beneficiary stays anonymous:

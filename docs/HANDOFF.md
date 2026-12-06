@@ -1,5 +1,10 @@
 # MATTevo - session handoff (read this first)
 
+> **Dated historical record (2026-11-24).** Kept for the operational history
+> and the honest-headline postmortem; every sats number in its ledgers was a
+> ledger field, not observed on-chain money (its own "no money yet" section
+> says so). For the live way to run things: `README.md`, then `SWAP.md`.
+
 Updated 2026-11-24, by the Chromebook session, for the next sandbox session.
 Repo tip: `78f76b9 feat: persist the cold seed and add the bank layer`.
 GitHub: `manatthetop/mattevo-ops` (public). Chromebook working copy: `~/mattevo-ops`.

@@ -312,6 +312,6 @@ py3.14 urllib ignores `proxy_ssl_mode`, so mitm->tor-over-tls is broken
 upstream (mitmproxy #6983). pproxy dies on py3.14 (uvloop removed
 `get_event_loop`). mitmdump 12.2.3 has no socks upstream mode at all
 (`regular:` takes no args). siphon.py is raw sockets + pysocks, works now.
-`siphon_addon.py` (mitm add-on) is kept for the day that upstream fix lands:
-run `mitmdump -s siphon_addon.py` in front of siphon with clients in
+`archive/siphon_addon.py` (mitm add-on) is kept for the day that upstream fix lands:
+run `mitmdump -s archive/siphon_addon.py` in front of siphon with clients in
 sslmode=on for full MITM.
