@@ -154,9 +154,18 @@ def main():
                       flush=True)
                 return 0
         for p, a, bal in eth_hits:
+            # Dust gate: ~30 gwei x 21000 gas is ~6.3e14 wei; below that a
+            # sweep costs more gas than it takes, so try it ONCE (state file
+            # remembers) instead of re-attempting every 4th cycle forever.
+            gas_floor = 21000 * 30 * 10**9
+            tried = st.setdefault("eth_dust_tried", [])
+            if bal <= gas_floor and p in tried:
+                continue
             print("[%s] LIVE eth priv=%d %s = %d wei -> sweeping NOW" %
                   (now(), p, a, bal), flush=True)
             rc = KH.eth_sweep(p)
+            if rc != 0 and bal <= gas_floor and p not in tried:
+                tried.append(p)
             st["sweeps"].append({"t": now(), "fork": "eth", "priv": p,
                                  "wei": bal, "rc": rc})
             save_state(st)
