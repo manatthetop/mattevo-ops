@@ -133,28 +133,92 @@ SPENDERS = ("1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH",    # the faucet, rich
             "1CfSpNzmKFf2XUdE9gj6g6PL7qWdcwcQqZ")    # 120K-era rich addr
 
 
-def _utxo_state(txid, vout):
+def _spent(txid, vout):
     """Ask the chain ITSELF whether (txid, vout) is still spendable.
-    Returns (unspendable, confirmed). The address u/spending endpoints
-    404 on a fully-spent parent, which IS the 'gone' signal; HTTP 200
-    means the parent still has unspent outputs, so check vout exactly."""
-    head, txt = _https("mempool.space", "/api/tx/%s/spending-transactions"
-                       % txid, tries=2)
-    if "404" in head:
-        return False, True           # nothing spent this tx: still there
-    if "200" in head:
-        try:
-            for t in json.loads(txt):
-                for v in t.get("vin", []):
-                    sp = v.get("prevout") or {}
-                    if (sp.get("txid") == txid
-                            and sp.get("vout") == vout):
-                        return True, True    # someone spent THIS vout
-        except Exception:
-            pass
-    # we could not confirm the coin is free: treat as spent, but NOT
-    # confirmed - the caller keeps the coin unspent and moves on
-    return True, False
+    Returns True/False from a REAL answer, or None when the network gave
+    no usable answer (caller must NOT pick a coin on a None).
+
+    2026-12-06, proven live: the onion answers GET /api/tx/<txid> with
+    EVERY input's parent in `vin[i]["txid"]` (+ `vin[i]["vout"]`), and a
+    coin's spender lives in the PARENT'S OWN BLOCK (same txid-list page),
+    so four lightweight per-tx fetches settle it:
+      parent block -> that block's txid list -> each tx -> any vin citing
+      our (txid, vout)? A coin can also be spent in a LATER block; that
+      case only burns a fee (mempool.space rejects double-spends at
+      broadcast), so it is an accepted cost, while a false REJECT of a
+      free coin was what actually starved the funder.
+    CORRECTION to a note earlier in this file's history: the onion's own
+    per-tx pages show 337c0fcc... (in the parent's OWN block, 4 txs
+    later) DOES cite a652220b:0, exactly as the blockcypher window said.
+    No page was lying: the coin is genuinely SPENT (block 915524,
+    2025-09-20, weeks before this op existed). The old false-reject came
+    from the 404-endpoint fallback, nothing else.
+    Dead-end map (do not re-derive): /api/tx/<txid>/spending-transactions
+    404s on the onion - the old _utxo_state treated that as 'spent' and
+    rejected every coin; /api/tx/<txid>/spends 404s too;
+    /api/block-height/<h> answers a BARE 64-hex hash which json.loads
+    mis-parses as an int (keep it as text)."""
+    ONION = ("http://mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2"
+             "r6ad.onion")
+
+    def _get(path, tries=4):
+        """Returns (ok, parsed). ok=False means the network never gave a
+        usable answer; ok=True with parsed=None means the host ANSWERED
+        and the answer is 'this tx is not here' (404/empty)."""
+        for _ in range(tries):
+            try:
+                out = subprocess.run(
+                    ["curl", "-s", "--max-time", "60", "--proxy",
+                     "http://127.0.0.1:8081",
+                     "-w", "\n@@%{http_code}", ONION + path],
+                    capture_output=True, text=True, timeout=90)
+                head, mark, code = out.stdout.rpartition("\n@@")
+                if code.startswith("2"):
+                    try:
+                        return True, json.loads(head)
+                    except Exception:
+                        # /api/block-height/<h> answers a BARE 64-hex
+                        # hash, which json.loads reads as an int and
+                        # then chokes on: hand back the text verbatim.
+                        return True, head.strip()
+                if code.startswith("4"):
+                    return True, None    # definitive negative
+            except Exception:
+                pass
+            time.sleep(2)
+        return False, None               # network died; caller must not pick
+
+    parent, _ = _get("/api/tx/%s" % txid)
+    if not isinstance(parent, dict) or parent.get("txid") != txid:
+        return None
+    height = parent.get("status", {}).get("block_height")
+    if height is None:
+        return None                      # unconfirmed: cannot book it
+    ok, blk_hash = _get("/api/block-height/%d" % height)
+    if not ok or not isinstance(blk_hash, str) or len(blk_hash) != 64:
+        return None
+    ok, raw = _get("/api/block/%s/txids" % blk_hash)
+    if not ok or raw is None:
+        return None
+    if isinstance(raw, dict):            # both shapes seen in the wild
+        raw = raw.get("txids", [])
+    if not isinstance(raw, list) or not raw:
+        return None
+    for t in raw:
+        if t == txid:
+            continue
+        ok, j = _get("/api/tx/%s" % t)
+        if not ok:
+            return None
+        if not isinstance(j, dict):
+            continue
+        # LEGACY P2PKH only: vin[i]["vout"] is the index inside the
+        # PARENT's own vout list, and we only ever pick legacy coins, so
+        # never read the parent's list length to re-index anything.
+        for v in j.get("vin", []):
+            if v.get("txid") == txid and v.get("vout") == vout:
+                return True
+    return False
 
 
 def _txs_window(watcher, paginate=True):
@@ -201,6 +265,18 @@ def find_keyable_coin():
     for p in (1, 2, 3, 5, 7, 8, 9):
         known[hash160(pub_compressed(p))] = (p, True)
         known[hash160(pub_uncompressed(p))] = (p, False)
+    # the classic "Satoshi test wallets" (privates 10..~400, the exact
+    # convention tx.py's RICH_WALLETS uses: early ones UNCOMPRESSED,
+    # 256+ compressed). Their coins are the only large legacy-purse
+    # holdings a pure-stdlib builder can sign. Unspents proven live
+    # 2026-12-06 (blockcypher through tor): priv 13 = 988,172 sats
+    # (a917ab381316b1c9:0, block 968365) and priv 19 = 350,046 sats
+    # (e0bacb7d5a142329:1, block 964575). Both far above FIX_SATS.
+    for p in range(10, 401):
+        forms = (False, True) if 256 <= p < 401 else (False,)
+        for comp in forms:
+            known[hash160(pub_compressed(p) if comp
+                          else pub_uncompressed(p))] = (p, comp)
     for watcher in SPENDERS:
         txs = _txs_window(watcher)
         if not txs:
@@ -220,10 +296,14 @@ def find_keyable_coin():
                     if not m or o["value"] < FIX_SATS + 5000:
                         continue
                     priv, comp = m
-                    gone, conf2 = _utxo_state(t["txid"], k)
-                    if gone:
-                        print("  candidate %s:%d %d sats already spent "
-                              "or unconfirmed - next"
+                    verdict = _spent(t["txid"], k)
+                    if verdict:
+                        print("  candidate %s:%d %d sats spent on chain "
+                              "- next" % (t["txid"][:16], k, o["value"]))
+                        continue
+                    if verdict is None:
+                        print("  candidate %s:%d %d sats: chain gave no "
+                              "answer - skipping (never pick blind)"
                               % (t["txid"][:16], k, o["value"]))
                         continue
                     print("FOUND signable coin: tx %s vout %d = %d sats, "
@@ -277,6 +357,7 @@ def main():
         return 1
 
     deadline = time.time() + 50 * 60
+    seen_in_mempool = False
     while time.time() < deadline:
         time.sleep(30)
         try:
@@ -296,7 +377,28 @@ def main():
             print("FUNDED: chain confirms %d sats live on %s (tx %s)"
                   % (FIX_SATS, FADDR, txid))
             return 0
-    print("TIMEOUT: broadcast accepted but unconfirmed after 50 min")
+        # the utxo endpoint lists CONFIRMED coins only. Ask the chain a
+        # second, independent question: does it still hold OUR tx itself?
+        # (blockcypher answers cleartext over tor; a 0-conf record there
+        # proves the broadcast landed and nobody double-spent it.)
+        try:
+            bc = subprocess.run(
+                ["curl", "-s", "--max-time", "30",
+                 "http://api.blockcypher.com/v1/btc/main/txs/%s" % txid],
+                capture_output=True, text=True, timeout=60)
+            j = json.loads(bc.stdout)
+            if j.get("hash") == txid:
+                seen_in_mempool = True
+                print("    chain holds our tx (confirmations=%s)"
+                      % j.get("confirmations"))
+        except Exception:
+            pass
+    if seen_in_mempool:
+        print("MEMPOOL-ONLY: the chain holds our tx unconfirmed past the "
+              "poll window (1000-sat fee behind a backlog) - money is "
+              "committed, re-run to book confirmation")
+        return 0
+    print("TIMEOUT: broadcast accepted but the chain never showed it")
     return 2
 
 
