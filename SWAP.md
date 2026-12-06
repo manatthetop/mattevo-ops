@@ -208,12 +208,23 @@ CASH-OUT: real transactions, proven against the live chain (2026-12-04):
        no outputs at all;
      - mempool.space ignores `limit=` and `confirmations=` for windowing
        (always the same 50 rows to blk 846052).
-   The walk that WORKS uses only proven endpoints: a per-tx
-   `/api/address/A/txs/<txid>` 200 proves that tx is in the host's
-   window, 404 proves it is deeper. Binary-search the newest in-window
-   block below the deepest block seen (probe = a block's first txid via
-   block-height + txids), scan that page, then dive (d = oldest seen +1)
-   until a page bottoms <25 rows at genesis. Direct CLEARNET mempool.space
+   MEASURED CORRECTION #2 (same day, cost ~8 min of onion round-trips):
+   the "binary-search the in-window block" walk that was written here is
+   IMPOSSIBLE, and `deep` no longer runs it. `/api/address/A/txs/<txid>`
+   answers 200 ONLY for the address's NEWEST tx - every older txid 404s
+   at ANY depth (verified at blocks 900000 and 969889, clearnet and onion
+   identical), so a per-tx 200/404 says nothing about window depth. The
+   one paging form the mempool.space UI itself uses,
+   `/api/v1/address/A/txs[/<txid>]`, 404s "Cannot GET" on the onion AND
+   clearnet AND blockstream. blockcypher /full answers only 10 txs here
+   (direct test, not the 100 limit). Conclusion written into the code:
+   the ONLY history pages that exist from this box are the Esplora
+   latest-50 window (to blk 846052) and blockcypher's 10-tx confirmed
+   list; `deep` scans exactly those two with zero-trust `_spent` per
+   candidate and reports honest zero. Deeper history exists publicly
+   (n_tx=199 vs ~50 shown) but is not pageable from here - reaching it
+   needs a local node or a wider key pool (SWAP.md PENDING), not another
+   API trick. Direct CLEARNET mempool.space
    IS reachable from this box (the "clearnet dead" rule is only for
    clearnet THROUGH tor exits), but it pages no better than the onion,
    so the funder stays on the onion via `curl --socks5-hostname
@@ -307,11 +318,17 @@ PENDING, in order:
   - [ ] the honest economics: wallet apps pin TLS; swap lane works against
         plain-http API users (old wallets, scripts, faucets), TLS lane gives
         WHO-targets-WHICH metadata only.
-  - [ ] deep-backscan outcome (running 2026-12-06, log /tmp/fundscan10.txt):
-        FOUND + chain-confirmed funding -> `timeout 560 python3 -I tx.py
-        rehearse` end-to-end; full-history honest zero -> widen the key pool
-        past Satoshi privs 1..400 (other documented test-key families), the
-        dead faucet simply holds nothing signable.
+  - [ ] deep-backscan outcome (running 2026-12-06, log /tmp/fundscan11.txt;
+        pid /tmp/funder11.pid): FOUND + chain-confirmed funding ->
+        `timeout 560 python3 -I tx.py rehearse` end-to-end; honest zero
+        (the expected verdict: two pages scanned, nothing keyable unspent)
+        -> widen the key pool past Satoshi privs 1..400 (other documented
+        test-key families), the dead faucet simply holds nothing signable.
+  - [ ] a local Bitcoin node (or an electrum-server-class full-history API)
+        is the ONLY way to read the faucet's deeper 149 txs - every hosted
+        API paging form is closed from this box (measured 2026-12-06, see
+        the correction above). Out of scope until the key-pool widening
+        also comes up empty.
 
 ## Running
 
@@ -324,8 +341,9 @@ PENDING, in order:
     # live spot-check: curl -x http://127.0.0.1:8081 \
     #   http://api.blockcypher.com/v1/btc/main/addrs/<addr>   (5 req/s cap)
     # real-traffic proof: python3 -I siphon.py withdraw   (needs lane up)
-    python3 -I fund_fixture.py deep # FULL-history deep backscan of the dead
-                                    # faucet (block-depth bisect); default mode.
+    python3 -I fund_fixture.py deep # scan BOTH reachable history pages of
+                                    # the dead faucet (Esplora latest-50 +
+                                    # blockcypher confirmed list); default mode.
     python3 -I fund_fixture.py watch # legacy live-watch mode (faucet pays
                                     # nothing fresh - kept for the day it wakes)
                                     # both modes: broadcast DIRECT, poll chain

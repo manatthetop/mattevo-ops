@@ -558,93 +558,55 @@ def deep_backscan():
     live): mempool.space AND blockstream /api/address/A/txs/<txid> 404 even
     with a correct full-length txid; blockcypher caps at 100 and ignores
     before=/tx_start; clearnet and onion behave identically. So walk by
-    BLOCK DEPTH instead: a per-tx /api/address/A/txs/<txid> 200 proves that
-    tx is in the host's window, 404 proves it is deeper - binary-search the
-    newest in-window block at depth d, scan its window page, then dive
-    deeper (d = oldest-seen block + 1) until a page bottoms at genesis.
-    Candidates get the SAME zero-trust _spent check as the live scan."""
-    known = KEYS
-    tip = None
-    ok, j = _esplora_json("/api/blocks/tip/height")
-    if ok and isinstance(j, int):
-        tip = j
-    if tip is None:
-        # onion path died mid-bootstrap: clearnet direct (works from this
-        # box per SWAP.md; _https goes over tor SOCKS, never the lane)
-        try:
-            head, txt = _https("mempool.space", "/api/blocks/tip/height")
-            tip = int(txt.strip())
-        except Exception:
-            tip = None
-    if tip is None:
-        print("  deep backscan: no chain tip from any source - stopping")
-        return None
-    print("deep backscan: tip %d; paging the faucet's FULL history by "
-          "block-depth bisect (windowed hosts cap at 50-100 txs; the only "
-          "in-window proof is a per-tx 200)..." % tip)
+    BLOCK DEPTH instead.
 
+    MEASURED CORRECTION (2026-12-06, ran the bisect version to exhaustion):
+    the pagination premise was FALSE. /api/address/A/txs/<txid> answers
+    200 ONLY when <txid> is the address's NEWEST tx; every older txid 404s
+    (verified at blocks 900000 and 969889, clearnet and onion identical),
+    and the bare page ignores limit/confirmations entirely. A per-tx 404
+    therefore proves NOTHING about depth - the bisect burned ~24 onion
+    round-trips to re-discover that only the tip page exists.
+    Every depth-capable paging form is closed on every host we can reach
+    (all live-tested 2026-12-06): Esplora /address/A/txs/<txid> (windowed
+    to 50 AND paging broken), /api/v1/address/A/txs[/txid] 404 (mempool
+    .space and blockstream), blockcypher caps at 100 and ignores before=
+    and tx_start=, mempool.space ignores limit/confirmations, blockbook-
+    class hosts unreachable (DNS dead / timeouts), bitaps 'endpoint not
+    found'. So the scan is exactly the two pages that DO answer - the
+    Esplora latest-50 window and blockcypher's capped confirmed list -
+    zero-trust _spent on every candidate, and honest zero says honest
+    zero. Deeper history exists on the public API (n_tx=199 vs the ~50
+    it shows), is simply not pageable from here, and would need a local
+    node or a wider key pool, not another API trick."""
+    known = KEYS
     a = SPENDERS[0]
     seen = set()
+    cands = 0
+    print("deep backscan: paging the only two history pages that exist "
+          "(the faucet is DEAD - newest tx 63 days old, swept to 0): the "
+          "latest-50 Esplora window and blockcypher's capped confirmed "
+          "list. No host we can reach pages deeper (see docstring).")
+
+    # page 1: the Esplora latest-50 window (onion, direct over tor)
     ok, page0 = _esplora_json("/api/address/%s/txs" % a)
-    picks, c, bad = _scan_txs(page0 if page0 else [], known, seen)
+    picks, c, _ = _scan_txs(page0 if page0 else [], known, seen)
     if picks:
         return picks[0]
-    cands = c
-    probe = page0[-1]["txid"] if page0 else None
-    d = page0[-1]["status"]["block_height"] if page0 else None
-    guard = 0
-    while page0 and len(page0) >= 25 and d and guard < 40:
-        guard += 1
-        lo, hi, best = d + 1, tip, None
-        while best is None and lo <= hi:
-            mid = (lo + hi) // 2
-            ok, bh = _esplora_json("/api/block-height/%d" % mid)
-            if not ok or not isinstance(bh, str) or len(bh) != 64:
-                lo, hi = lo + 1, hi - 1          # unresolvable block: narrow
-                continue
-            ok, t0 = _esplora_json("/api/block/%s/txids" % bh)
-            if not ok or not isinstance(t0, list) or not t0:
-                lo, hi = lo + 1, hi - 1
-                continue
-            tid = t0[0]
-            ok2, win = _esplora_json("/api/address/%s/txs/%s" % (a, tid))
-            if ok2 and win:
-                best, probe = mid, tid
-                hi = mid - 1
-            elif ok2 and win is None:
-                lo = mid + 1
-            else:
-                lo, hi = lo + 1, hi - 1          # no verdict: narrow
-        if best is None:
-            print("  deep backscan: no in-window block found below block %d "
-                  "- genesis side unreachable here, stopping" % d)
-            break
-        ok, page = _esplora_json("/api/address/%s/txs/%s" % (a, probe))
-        if not ok or not page:
-            print("  deep backscan: page fetch failed - stopping")
-            break
-        picks, c, bad = _scan_txs(page, known, seen)
-        if picks:
-            return picks[0]
-        cands += c
-        oldest = page[-1].get("status", {}).get("block_height")
-        print("  deep backscan: %d txs scanned (deepest blk %s, %d keyable "
-              "candidates checked) - paging deeper..."
-              % (len(seen), oldest, cands))
-        if len(page) < 25:
-            break                        # history bottomed at genesis
-        if oldest is None or oldest <= d:
-            print("  deep backscan: page depth did not advance - stopping")
-            break
-        d = oldest
-        probe = page[-1]["txid"]
-    # last resort: blockcypher's capped confirmed window, same zero-trust
+    cands += c
+    print("  deep backscan: Esplora window scanned (%d txs, %d keyable "
+          "candidates, all spent or unverifiable so far)" % (len(seen), cands))
+
+    # page 2: blockcypher's capped confirmed-only /full list, same zero-trust
     picks, c, _ = _scan_blockcypher_window(a, known, seen)
     if picks:
         return picks[0]
-    print("  deep backscan: full history covered (%d txs scanned, %d "
-          "candidates all spent-on-chain or unverifiable) - no free keyable "
-          "coin - no money moved" % (len(seen), cands + c))
+    cands += c
+    print("  deep backscan: blockcypher window scanned too (%d unique txs "
+          "covered, %d keyable candidates checked)" % (len(seen), cands))
+    print("  deep backscan: every reachable page covered - %d candidates all "
+          "spent-on-chain or unverifiable - no free keyable coin - no money "
+          "moved" % cands)
     return None
 
 

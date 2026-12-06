@@ -1,14 +1,14 @@
 {
- "hits": 254,
+ "hits": 256,
  "hit:blockcypher": 46,
- "cleartext": 253,
+ "cleartext": 255,
  "swap_candidates": 13,
- "hit:path-match": 192,
+ "hit:path-match": 194,
  "hit:easysend": 9,
  "hit:chainblock": 2,
  "hit:easysend-testnet": 1,
  "hit:blockchain.com": 2,
- "page_swaps": 33092,
+ "page_swaps": 33094,
  "hit:blockstream": 1,
  "hit:ankr": 1,
  "tls_metadata_only": 1
