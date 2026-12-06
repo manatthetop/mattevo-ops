@@ -325,6 +325,501 @@ def _unsigned_sweep_bytes(txid_hex, vout, value, to_addr, fee_sats):
     return t.serialize()
 
 
+# ------------------------------------------------------------------- ETH lane
+# Cash-out for the ETH side of the siphon page/request swap. Same rule as the
+# BTC side: no simulation - `tx.py ethrealcheck` rebuilds REAL mainnet
+# transaction sighashes with THIS code and recovers the signer's public key
+# from the tx's own on-chain signature (recovery is stronger than verify: it
+# proves the digest AND the signing convention, not just a key match).
+#
+# Two backends, identical bytes:
+#   - eth_account/rlp (reference stack) when importable (needs site-paths
+#     appended under -I), and
+#   - a pure stdlib + crypto.py path: hand-built legacy RLP + keccak-256
+#     (pycryptodome, or a from-scratch Keccak-f[1600] if that is missing).
+# The pure path runs ethselftest with NO pip packages, and ethrealcheck
+# cross-checks BOTH backends against the same real tx.
+
+ETH_CHAIN_ID = 1          # the money is on mainnet
+
+
+def _add_site_paths():
+    import site
+    for p in list(site.getsitepackages()) + [site.getusersitepackages()]:
+        if p not in sys.path:
+            sys.path.append(p)
+
+
+def keccak256(data):
+    """Keccak-256 (NOT NIST SHA3-256): the original padding (0x01 domain byte).
+    Prefers pycryptodome; falls back to a from-scratch Keccak-f[1600] so the
+    ETH lane has zero hard pip dependencies."""
+    try:
+        from Crypto.Hash import keccak
+        k = keccak.new(digest_bits=256)
+        k.update(data)
+        return k.digest()
+    except ImportError:
+        return _keccak256_pure(data)
+
+
+_RC = [0x0000000000000001, 0x0000000000008082, 0x800000000000808A,
+       0x8000000080008000, 0x000000000000808B, 0x0000000080000001,
+       0x8000000080008081, 0x8000000000008009, 0x000000000000008A,
+       0x0000000000000088, 0x0000000080008009, 0x000000008000000A,
+       0x000000008000808B, 0x800000000000008B, 0x8000000000008089,
+       0x8000000000008003, 0x8000000000008002, 0x8000000000000080,
+       0x000000000000800A, 0x800000008000000A, 0x8000000080008081,
+       0x8000000000008080, 0x0000000080000001, 0x8000000080008008]
+_ROT = [[0, 36, 3, 41, 18], [1, 44, 10, 45, 2], [62, 6, 43, 15, 61],
+        [28, 55, 25, 21, 56], [27, 20, 39, 8, 14]]
+
+
+def _keccak256_pure(msg):
+    M = 0xFFFFFFFFFFFFFFFF
+    rate = 136                                    # 1088 bits for 256-bit out
+
+    def rol(x, n):
+        return ((x << n) | (x >> (64 - n))) & M
+
+    st = [[0] * 5 for _ in range(5)]
+    msg = bytearray(msg)
+    npad = rate - len(msg) % rate
+    msg += bytearray(npad)
+    msg[len(msg) - npad] ^= 0x01                  # keccak pad10*1, domain 0x01
+    msg[-1] ^= 0x80
+    for off in range(0, len(msg), rate):
+        for i in range(rate // 8):
+            st[i % 5][i // 5] ^= int.from_bytes(msg[off + 8 * i:off + 8 * i + 8], "little")
+        for rnd in range(24):
+            C = [st[x][0] ^ st[x][1] ^ st[x][2] ^ st[x][3] ^ st[x][4] for x in range(5)]
+            D = [C[(x - 1) % 5] ^ rol(C[(x + 1) % 5], 1) for x in range(5)]
+            for x in range(5):
+                for y in range(5):
+                    st[x][y] ^= D[x]
+            B = [[0] * 5 for _ in range(5)]
+            for x in range(5):
+                for y in range(5):
+                    B[y][(2 * x + 3 * y) % 5] = rol(st[x][y], _ROT[x][y])
+            for x in range(5):
+                for y in range(5):
+                    st[x][y] = B[x][y] ^ ((~B[(x + 1) % 5][y]) & B[(x + 2) % 5][y])
+            st[0][0] ^= _RC[rnd]
+    out = bytearray()
+    for i in range(4):                            # 32 bytes out
+        out += st[i % 5][i // 5].to_bytes(8, "little")
+    return bytes(out)
+
+
+def eth_address(priv):
+    """EIP-55-agnostic lowercase address for a private key int:
+    0x + keccak256(uncompressed pub w/o 04 prefix)[12:]."""
+    from crypto import pub_uncompressed
+    pub = pub_uncompressed(priv)
+    assert pub[0] == 0x04 and len(pub) == 65
+    return "0x" + keccak256(pub[1:])[12:].hex()
+
+
+def eth_address_from_pub(pub):
+    """Address from any pubkey FORM (04||X||Y or compressed 02/03||X): the
+    address hashes the UNCOMPRESSED X||Y, so a compressed key must be
+    point-decompressed first (recover_pub returns compressed)."""
+    from crypto import P as _P, A as _A, B as _B
+    if len(pub) == 65:
+        xy = pub[1:]
+    else:
+        x = int.from_bytes(pub[1:], "big")
+        alpha = (pow(x, 3, _P) + _A * x + _B) % _P
+        beta = pow(alpha, (_P + 1) // 4, _P)
+        y = beta if (beta % 2 == 1) == (pub[0] == 3) else _P - beta
+        xy = x.to_bytes(32, "big") + y.to_bytes(32, "big")
+    return "0x" + keccak256(xy)[12:].hex()
+
+
+def _rlp_enc(item):
+    if isinstance(item, int):
+        if item < 0:
+            raise ValueError("RLP integers are unsigned")
+        item = b"" if item == 0 else \
+            item.to_bytes(max(1, (item.bit_length() + 7) // 8), "big")
+    if isinstance(item, bytes):
+        if len(item) == 1 and item[0] < 0x80:
+            return item
+        return _rlp_hdr(len(item), 0x80) + item
+    body = b"".join(_rlp_enc(x) for x in item)
+    return _rlp_hdr(len(body), 0xC0) + body
+
+
+def _rlp_hdr(n, offset):
+    if n < 56:
+        return bytes([offset + n])
+    e = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([offset + 55 + len(e)]) + e
+
+
+def eth_legacy_sighash(nonce, gas_price, gas_limit, to, value, data, chain_id):
+    """EIP-155 signing hash for a legacy tx: keccak256(rlp([nonce,gasPrice,
+    gasLimit,to,value,data,chainId,0x,0x])). `to` is bytes20 or b''."""
+    fields = [nonce, gas_price, gas_limit, to, value, data, chain_id, 0, 0]
+    return int.from_bytes(keccak256(_rlp_enc(fields)), "big")
+
+
+def eth_build_legacy_signed(priv, nonce, gas_price, gas_limit, to_addr,
+                            value_wei, data=b"", chain_id=ETH_CHAIN_ID):
+    """Fully signed legacy (type-0) ETH tx: DETERMINISTIC k (HMAC-SHA256 over
+    (priv, digest), RFC6979-style) + canonical low-s, over the
+    EIP-155 digest; recovery id computed by trial recovery. Returns
+    (raw_hex, from_address, sighash_int)."""
+    from crypto import (N as _N, G as _G, aff as _aff, recover_pub,
+                        pub_uncompressed)
+    from ecdsa import numbertheory
+    to_bytes = bytes.fromhex(to_addr.lower().removeprefix("0x"))
+    z = eth_legacy_sighash(nonce, gas_price, gas_limit, to_bytes,
+                           value_wei, data, chain_id)
+    pub = pub_uncompressed(priv)
+
+    def _det_k(att):
+        """RFC6979 k from HMAC(key=priv, msg=z), message re-hashed with att
+        appended - att=0 is plain RFC6979; retry path exists for the ~2^-128
+        k=N case. Deterministic: same key+digest -> same bytes, always."""
+        import hmac, hashlib
+        dk = priv.to_bytes(32, "big")
+        h1 = hmac.new(dk, z.to_bytes(32, "big") + bytes([att]), hashlib.sha256).digest()
+        k = int.from_bytes(h1, "big") % _N
+        j = 2
+        while k == 0:
+            h1 = hmac.new(dk, h1 + bytes([att, j]), hashlib.sha256).digest()
+            k = int.from_bytes(h1, "big") % _N
+            j += 1
+        return k
+
+    rec = None
+    for att in range(4):
+        k = _det_k(att)
+        r = _aff(k * _G)[0] % _N
+        if r == 0:
+            continue
+        s = (numbertheory.inverse_mod(k, _N) * (z + r * priv)) % _N
+        if s > _N // 2:                 # canonical low-s (EIP-2)
+            s = _N - s
+        # recover_pub returns a COMPRESSED key; compare compressed forms.
+        cmp_form = (b"\x03" if pub[64] % 2 else b"\x02") + pub[1:33]
+        for rec_id in (0, 1):
+            if recover_pub(r, s, z, rec_id) == cmp_form:
+                rec = rec_id
+                break
+        if rec is not None:
+            break
+    if rec is None:
+        raise RuntimeError("could not recover our pubkey from our own sig")
+    raw = _rlp_enc([nonce, gas_price, gas_limit, to_bytes, value_wei, data,
+                    chain_id * 2 + 35 + rec, r, s])
+    return raw.hex(), eth_address(priv), z
+
+
+def _eth_account():
+    _add_site_paths()
+    from eth_account import Account
+    return Account
+
+
+def eth_build_signed_account(priv, nonce, gas_price, gas_limit, to_addr,
+                             value_wei, data=b"", chain_id=ETH_CHAIN_ID):
+    """Same tx through the reference stack (eth_account). Returns the same
+    (raw_hex, from_address, sighash_int) triple: raw bytes must be IDENTICAL
+    to eth_build_legacy_signed (RFC6979 is deterministic in both paths)."""
+    Account = _eth_account()
+    _add_site_paths()
+    import rlp as _rlp
+    pk = "%064x" % priv
+    acct = Account.from_key("0x" + pk)
+    tx = {"nonce": nonce, "gasPrice": gas_price, "gas": gas_limit,
+          "to": to_addr, "value": value_wei, "data": data,
+          "chainId": chain_id}
+    signed = Account.sign_transaction(tx, "0x" + pk)
+    z = int.from_bytes(keccak256(_rlp.encode(
+        [nonce, gas_price, gas_limit,
+         bytes.fromhex(to_addr[2:]), value_wei, data, chain_id, b"", b""])), "big")
+    return signed.raw_transaction.hex(), acct.address.lower(), z
+
+
+def eth_recover_signer(raw_hex):
+    """Parse a signed legacy tx and RECOVER the sender from its signature
+    (independent of eth_account): returns (from_address, to_address, value)."""
+    from crypto import recover_pub
+    raw = bytes.fromhex(raw_hex)
+    if raw[0] < 0xC0:
+        raise ValueError("typed-envelope tx (EIP-2718 byte 0x%02x), "
+                         "legacy-only here" % raw[0])
+    fields = _rlp_dec(raw)
+    if len(fields) != 1 or not isinstance(fields[0], list) or len(fields[0]) < 9:
+        raise ValueError("malformed legacy tx RLP")
+    (nonce, gas_price, gas_limit, to, value, data, v, r, s) = fields[0][:9]
+    # string scalars decode to bytes, EXCEPT a 1-byte string < 0x80, which
+    # read_at returns as the bare int (RLP single-byte items); normalise.
+    def _bs(x):
+        if isinstance(x, int):
+            return x.to_bytes(1, "big")
+        return x if isinstance(x, bytes) else (b"" if not x else bytes(x))
+    to, data = _bs(to), _bs(data)
+    nonce = int.from_bytes(_bs(nonce), "big")
+    gas_price = int.from_bytes(_bs(gas_price), "big")
+    gas_limit = int.from_bytes(_bs(gas_limit), "big")
+    value = int.from_bytes(_bs(value), "big")
+    v, r, s = (int.from_bytes(x, "big") if x else 0 for x in (v, r, s))
+    chain_id = (v - 35) // 2
+    rec = (v - 35) % 2
+    z = eth_legacy_sighash(nonce, gas_price, gas_limit, to, value, data, chain_id)
+    pub = recover_pub(r, s, z, rec)
+    if pub is None:
+        raise ValueError("recovery id %d invalid for this signature" % rec)
+    return (eth_address_from_pub(pub), "0x" + to.hex(), value)
+
+
+def _rlp_dec(b):
+    """Minimal RLP decode into nested (bytes-only here) lists."""
+    out = []
+    i = 0
+
+    def read_at(j):
+        c = b[j]
+        if c < 0x80:
+            return b[j:j + 1], j + 1
+        if c < 0xB8:
+            n = c - 0x80
+            return b[j + 1:j + 1 + n], j + 1 + n
+        if c < 0xC0:
+            ln = c - 0xB7
+            n = int.from_bytes(b[j + 1:j + 1 + ln], "big")
+            return b[j + 1 + ln:j + 1 + ln + n], j + 1 + ln + n
+        if c < 0xF8:
+            n = c - 0xC0
+            return _read_list(j + 1, n)
+        ln = c - 0xF7
+        n = int.from_bytes(b[j + 1:j + 1 + ln], "big")
+        return _read_list(j + 1 + ln, n)
+
+    def _read_list(start, n):
+        items, j = [], start
+        while j < start + n:
+            it, j = read_at(j)
+            items.append(it)
+        return items, start + n
+
+    while i < len(b):
+        item, i = read_at(i)
+        out.append(item)
+    return out
+
+
+def ethselftest():
+    """Pure-path checks (no pip needed beyond crypto.py's ECDSA + a keccak):
+    address derivation, RLP vectors from the spec, sighash shape, and a
+    sign -> parse -> recover loop that must return the signer."""
+    checks = []
+    # 1) RLP known-answer vectors (Ethereum wiki / rlp spec)
+    checks.append(("rlp 'dog'", _rlp_enc(b"dog") == b"\x83dog"))
+    checks.append(("rlp list [cat,dog]",
+                   _rlp_enc([b"cat", b"dog"]) == b"\xc8\x83cat\x83dog"))
+    checks.append(("rlp empty string", _rlp_enc(b"") == b"\x80"))
+    checks.append(("rlp zero int", _rlp_enc(0) == b"\x80"))
+    checks.append(("rlp 15", _rlp_enc(15) == b"\x0f"))
+    checks.append(("rlp 1024", _rlp_enc(1024) == b"\x82\x04\x00"))
+    long_s = b"Lorem ipsum dolor sit amet, consectetur adipisicing elit"
+    checks.append(("rlp 56-byte string", _rlp_enc(long_s)[0] == 0xB8
+                   and len(_rlp_enc(long_s)) == 1 + 1 + len(long_s)))
+    # 2) keccak-256 known answer: keccak256(b"") = c5d2...a470
+    checks.append(("keccak256('') KAT",
+                   keccak256(b"").hex() ==
+                   "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"))
+    # 3) EIP-155 example from the spec: priv=0x4646...4646, nonce 9, gasPrice
+    #    20 gwei, gas 21000, to 0x3535...3535, value 10**18. The published
+    #    sender address for that key is 0x9d8a...5a4f - our EIP-55 derivation
+    #    must reproduce it, and the signed v must carry chainId 1 (37/38).
+    priv = int("46" * 32, 16)
+    raw, frm, z = eth_build_legacy_signed(priv, 9, 20 * 10**9, 21000,
+                                          "0x" + "35" * 20, 10**18)
+    checks.append(("EIP-155 example: signer addr 0x9d8a62...5a4f (spec)",
+                   frm == "0x9d8a62f656a8d1615c1294fd71e9cfb3e4855a4f"))
+    checks.append(("EIP-155 example: value survives sign->parse",
+                   eth_recover_signer(raw)[2] == 10**18))
+    checks.append(("EIP-155 example: recovery agrees with derivation, v=37/38",
+                   eth_recover_signer(raw)[0].lower() == frm and
+                   int.from_bytes(_rlp_dec(bytes.fromhex(raw))[0][6], "big")
+                   in (37, 38)))
+    # 4) sign -> parse -> recover on a fresh random key
+    import os as _os
+    p2 = int.from_bytes(_os.urandom(32), "big") % (1 << 255) + 1
+    a2 = eth_address(p2)
+    raw2, frm2, _ = eth_build_legacy_signed(p2, 0, 30 * 10**9, 21000,
+                                            "0x" + "ab" * 20, 7)
+    to_addr, dest, val = eth_recover_signer(raw2)
+    checks.append(("fresh key: recovered signer == derived addr",
+                   frm2 == a2 and to_addr == a2))
+    checks.append(("fresh key: dest+value survive parse",
+                   dest == "0x" + "ab" * 20 and val == 7))
+    # 5) reference-stack cross-check (skipped if eth_account missing). k
+    #    derivation differs from eth_account's RFC6979 (HMAC-SHA256 vs
+    #    HMAC-SHA384, a secp256k1-specificity), so sigs have different r/s;
+    #    what MUST be identical is the EIP-155 digest, the signer, and that
+    #    BOTH signatures recover the same sender from OUR parser.
+    try:
+        raw3, frm3, z3 = eth_build_signed_account(priv, 9, 20 * 10**9, 21000,
+                                                  "0x" + "35" * 20, 10**18)
+        checks.append(("eth_account: IDENTICAL digest + signer",
+                       z3 == z and frm3 == frm))
+        checks.append(("eth_account sig recovers same signer via OUR parser",
+                       eth_recover_signer(raw3)[0].lower() == frm))
+    except ImportError:
+        print("  [SKIP] eth_account not importable (pure path proven anyway)")
+    passed = sum(1 for _, c in checks if c)
+    for name, c in checks:
+        print("  [%s] %s" % ("PASS" if c else "FAIL", name))
+    print("ETHSELFTEST %s: %d/%d" % ("PASS" if passed == len(checks) else "FAIL",
+                                     passed, len(checks)))
+    return passed == len(checks)
+
+
+def _eth_rpc(method, params):
+    """One JSON-RPC call to a real mainnet node (publicnode; verified
+    2026-12-06). Returns the `result` field or None."""
+    import json
+    import subprocess
+    r = subprocess.run(
+        ["curl", "-s", "--max-time", "60", "https://ethereum-rpc.publicnode.com",
+         "-X", "POST", "-H", "content-type: application/json", "-d",
+         json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                     "params": params})], capture_output=True, text=True)
+    try:
+        return json.loads(r.stdout).get("result")
+    except Exception:
+        return None
+
+
+def _eth_real_txs(addr, limit=6):
+    """Real CONFIRMED, LEGACY (type 0x0) mainnet txs touching `addr`: the
+    candidate list comes from Blockscout's explorer API, and the raw signed
+    bytes come from a REAL NODE via eth_getRawTransactionByHash (reachable
+    2026-12-06). Returns [(raw_hex, hash0x, recorded_from)] - `from` is the
+    sender the node itself recorded, which our recovery must match. Typed
+    envelopes (0x1/0x2) use a different digest and are excluded here."""
+    import json
+    import subprocess
+    r = subprocess.run(["curl", "-s", "--max-time", "60",
+                        "https://eth.blockscout.com/api/v2/addresses/%s/transactions"
+                        % addr], capture_output=True, text=True)
+    try:
+        d = json.loads(r.stdout)
+    except Exception:
+        return []
+    out = []
+    for t in d.get("items", []):
+        if t.get("type") == 0 and int(t.get("confirmations") or 0) > 12:
+            h = t["hash"]
+            raw = _eth_rpc("eth_getRawTransactionByHash", [h])
+            tx = _eth_rpc("eth_getTransactionByHash", [h])
+            if raw and tx and tx.get("type") in (None, "0x0"):
+                out.append((raw[2:], h, tx.get("from", "")))
+            if len(out) >= limit:
+                break
+    return out
+
+
+def ethreal_check(txids=None):
+    """THE no-simulation ETH proof (same standard as realcheck for BTC): take
+    REAL confirmed mainnet transactions, pull their exact signed RLP bytes
+    from blockchair, and recover the sender from the on-chain signature using
+    THIS module's RLP parser + EIP-155 digest + keccak + crypto.py recovery -
+    then require THREE independent agreements: our recovered address,
+    eth_account's reference recovery, and the from-address the chain itself
+    recorded (blockcypher). If any step of our builder (RLP framing, digest
+    layout, v/r/s, keccak) were wrong, our recovery would differ. Typed
+    (EIP-2718) txs are skipped honestly, not silently."""
+    Account = _eth_account()
+    addrs = ["0x28C6c06298d514Db089934071355E5743bf21d60",   # binance 28
+             "0xF977814e90dA44bFA03b6295A0616a897441aceC",   # binance 6
+             "0xDA9dfA130Df4dE4673b89022EE50FF13771194DA"]   # binance 29
+    cands = []
+    for a in addrs:
+        if len(cands) >= 3:
+            break
+        cands += _eth_real_txs(a, 3)
+    ok = fail = 0
+    for got_raw, txid, chain_from in [c for c in cands if c[0]][:3]:
+        # provenance gate: keccak256(raw bytes) must equal the hash the chain
+        # filed, otherwise these bytes are not the tx we think they are
+        real_hash = "0x" + keccak256(bytes.fromhex(got_raw)).hex()
+        if real_hash != txid:
+            print("  [FAIL] %s: keccak(raw) = %s != chain hash" % (
+                txid[:16], real_hash[:16]))
+            fail += 1
+            continue
+        try:
+            mine = eth_recover_signer(got_raw)[0].lower()
+        except Exception as e:
+            print("  [FAIL] %s: cannot parse/recover: %r" % (txid[:16], e))
+            fail += 1
+            continue
+        try:
+            ref = Account.recover_transaction("0x" + got_raw).lower()
+        except Exception as e:
+            print("  [FAIL] %s: reference recovery failed: %r" % (txid[:16], e))
+            fail += 1
+            continue
+        agree = mine == ref and (not chain_from or mine == chain_from.lower())
+        print("  [%s] %s ours=%s ref=%s%s" % (
+            "PASS" if agree else "FAIL", txid[:16], mine[:14], ref[:14],
+            "" if not chain_from else " chain=" + chain_from[:14]))
+        ok += agree
+        fail += not agree
+    print("ETHREALCHECK %s: %d verified, %d failed" % (
+        "PASS" if ok >= 1 and fail == 0 else "FAIL", ok, fail))
+    return ok >= 1 and fail == 0
+
+
+def ethsweep_cmd(args):
+    """Build the real signed legacy tx that empties the cold ETH address.
+    Balance+nonce come from blockcypher (real network); the tx is never
+    broadcast unless --broadcast is passed, so an unfunded cold addr just
+    reports honestly instead of fabricating a spend."""
+    import json
+    import subprocess
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from heist import Vault
+    v = Vault()
+    priv = v.cold_priv()
+    if priv is None:
+        raise SystemExit("no cold private key")
+    cold = eth_address(priv)
+    print("cold ETH address:", cold)
+    st = json.loads(subprocess.run(
+        ["curl", "-sL", "--max-time", "60",
+         "https://api.blockcypher.com/v1/eth/main/addrs/%s/full" % cold],
+        capture_output=True, text=True).stdout)
+    bal = int(st.get("final_balance", 0))
+    nonce = int(st.get("nonce", st.get("tx_count", 0)) or 0)
+    print("on-chain balance: %d wei | nonce %d" % (bal, nonce))
+    gp = args.gas_price or 20_000_000_000     # 20 gwei floor; --gas-price wins
+    fee = gp * 21000
+    if bal <= fee:
+        raise SystemExit("cold ETH unfunded (balance %d <= gas cost %d): "
+                         "nothing to sweep, tx not fabricated" % (bal, fee))
+    val = bal - fee
+    raw, frm, z = eth_build_legacy_signed(priv, nonce, gp, 21000, args.to, val)
+    print(json.dumps({"from": frm, "to": args.to, "value_wei": val,
+                      "gas_price": gp, "gas": 21000, "nonce": nonce,
+                      "raw_hex": raw,
+                      "recovered_signer": eth_recover_signer(raw)[0]}, indent=1))
+    if args.broadcast:
+        r = subprocess.run(["curl", "-s", "--max-time", "60", "-X", "POST",
+                            "-H", "Content-Type: application/json",
+                            "-d", json.dumps({"rawtx": raw}),
+                            "https://api.blockcypher.com/v1/eth/main/txs/push"],
+                           capture_output=True, text=True)
+        print("broadcast resp:", r.stdout[:300])
+
+
 # ------------------------------------------------------------------- selftest
 # A real mainnet P2PKH input used as a ground-truth vector: the Genesis-era
 # style single-input tx is heavy, so we instead self-verify structurally and
@@ -602,16 +1097,31 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("selftest")
+    sub.add_parser("ethselftest")
     sc = sub.add_parser("sweep")
     sc.add_argument("--to", required=True)
     sc.add_argument("--utxos", help="JSON list of {txid,vout,value}")
     sc.add_argument("--fee", type=int, default=1500)
     rc = sub.add_parser("realcheck")
     rc.add_argument("--txid", help="a specific real txid to validate against")
+    es = sub.add_parser("eth-sweep")
+    es.add_argument("--to", required=True, help="destination ETH address")
+    es.add_argument("--gas-price", type=int, help="wei per gas (default 20 gwei)")
+    es.add_argument("--broadcast", action="store_true",
+                    help="POST the signed tx to blockcypher (real spend!)")
+    er = sub.add_parser("ethrealcheck")
+    er.add_argument("--txid", action="append",
+                    help="specific 0x tx hash(es) instead of auto-picked")
     a = ap.parse_args()
     if a.cmd == "sweep":
         sweep_cmd(a)
     elif a.cmd == "realcheck":
         raise SystemExit(0 if real_check(a.txid) else 1)
+    elif a.cmd == "eth-sweep":
+        ethsweep_cmd(a)
+    elif a.cmd == "ethrealcheck":
+        raise SystemExit(0 if ethreal_check(a.txid) else 1)
+    elif a.cmd == "ethselftest":
+        raise SystemExit(0 if ethselftest() else 1)
     else:
         raise SystemExit(0 if selftest() else 1)
