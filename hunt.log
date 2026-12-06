@@ -55,3 +55,16 @@
 [watcher] address-watch {"event": "address-watch", "circuit": "nymd313887ee6", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
 [watcher] pass done in 531.5s
 HUNT OVER
+2026-12-06T06:16:15Z {"event": "circuit", "circuit": "default", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": null}
+2026-12-06T06:17:31Z {"event": "circuit", "circuit": "nymc961669573", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978980}
+2026-12-06T06:19:19Z {"event": "pass", "circuit": "nymc961669573", "sampled": 0, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-06T06:19:21Z {"event": "address-watch", "circuit": "nymc961669573", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+2026-12-06T06:19:36Z {"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true}
+2026-12-06T16:44:00Z {"event": "sniper-pass", "phase": "start", "depth": 96, "sample": null}
+2026-12-06T16:44:01Z {"event": "sniper-pass", "phase": "start", "depth": 8, "sample": null}
+2026-12-06T16:44:03Z {"event": "circuit", "circuit": "nym42e9f08c56", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 979032}
+2026-12-06T16:44:05Z {"event": "sniper-pass", "phase": "mempool-fetch", "n": 84853}
+2026-12-06T16:44:06Z {"event": "sniper-pass", "phase": "mempool-fetch", "n": 84883}
+2026-12-06T16:45:15Z {"event": "pass", "circuit": "nym42e9f08c56", "sampled": 0, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-06T16:45:20Z {"event": "address-watch", "circuit": "nym42e9f08c56", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+2026-12-06T16:45:38Z {"event": "circuit", "circuit": "nym2ec96e1273", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 979033}

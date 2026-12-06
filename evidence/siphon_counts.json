@@ -1,13 +1,15 @@
 {
- "hits": 43,
- "hit:blockcypher": 18,
- "cleartext": 43,
- "swap_candidates": 11,
- "hit:path-match": 12,
+ "hits": 218,
+ "hit:blockcypher": 45,
+ "cleartext": 217,
+ "swap_candidates": 13,
+ "hit:path-match": 157,
  "hit:easysend": 9,
- "hit:chainblock": 1,
+ "hit:chainblock": 2,
  "hit:easysend-testnet": 1,
- "hit:blockchain.com": 1,
- "page_swaps": 6,
- "hit:blockstream": 1
+ "hit:blockchain.com": 2,
+ "page_swaps": 24624,
+ "hit:blockstream": 1,
+ "hit:ankr": 1,
+ "tls_metadata_only": 1
 }

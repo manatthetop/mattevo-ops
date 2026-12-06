@@ -2,3 +2,45 @@ swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb43513
 siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
 swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
 siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+Traceback (most recent call last):
+  File "/home/kaliuser/mattevo-ops/siphon.py", line 990, in <module>
+    serve(a.port, a.socks, a.swap, eth_swap_addr=ETH_SWAP_ADDR)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kaliuser/mattevo-ops/siphon.py", line 597, in serve
+    srv.bind(("127.0.0.1", port))
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 98] Address already in use
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+Traceback (most recent call last):
+  File "/home/kaliuser/mattevo-ops/siphon.py", line 1009, in <module>
+    serve(a.port, a.socks, a.swap, eth_swap_addr=ETH_SWAP_ADDR)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kaliuser/mattevo-ops/siphon.py", line 616, in serve
+    srv.bind(("127.0.0.1", port))
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 98] Address already in use
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)
+swap target = vault cold BTC 19qQcAfv1noPghA7R8o983LrNMNHufoFx8 | ETH 0x0fb435137ca5f6047b674d65374e7d8889bf92e7 (from vault/cold.key)
+siphon on 127.0.0.1:8081 -> tor socks 9050 (swap=True)

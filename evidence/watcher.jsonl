@@ -561,3 +561,16 @@
 {"event": "circuit", "circuit": "nymd313887ee6", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978774, "ts_utc": "2026-12-04T17:32:46Z"}
 {"event": "pass", "circuit": "nymd313887ee6", "sampled": 1500, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-04T17:41:33Z"}
 {"event": "address-watch", "circuit": "nymd313887ee6", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-04T17:41:35Z"}
+{"event": "circuit", "circuit": "default", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": null, "ts_utc": "2026-12-06T06:16:15Z"}
+{"event": "circuit", "circuit": "nymc961669573", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 978980, "ts_utc": "2026-12-06T06:17:31Z"}
+{"event": "pass", "circuit": "nymc961669573", "sampled": 0, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-06T06:19:19Z"}
+{"event": "address-watch", "circuit": "nymc961669573", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-06T06:19:21Z"}
+{"event": "selftest", "circuit": "offline", "recovery_ok": true, "gate_ok": true, "sweep_signed": true, "verify_input_ok": true, "ts_utc": "2026-12-06T06:19:36Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 96, "sample": null, "ts_utc": "2026-12-06T16:44:00Z"}
+{"event": "sniper-pass", "phase": "start", "depth": 8, "sample": null, "ts_utc": "2026-12-06T16:44:01Z"}
+{"event": "circuit", "circuit": "nym42e9f08c56", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 979032, "ts_utc": "2026-12-06T16:44:03Z"}
+{"event": "sniper-pass", "phase": "mempool-fetch", "n": 84853, "ts_utc": "2026-12-06T16:44:05Z"}
+{"event": "sniper-pass", "phase": "mempool-fetch", "n": 84883, "ts_utc": "2026-12-06T16:44:06Z"}
+{"event": "pass", "circuit": "nym42e9f08c56", "sampled": 0, "p2pkh_sigs": 0, "reuse_buckets": 0, "ts_utc": "2026-12-06T16:45:15Z"}
+{"event": "address-watch", "circuit": "nym42e9f08c56", "targets": 2, "fresh_txs": 0, "sigs_banked": 0, "ts_utc": "2026-12-06T16:45:20Z"}
+{"event": "circuit", "circuit": "nym2ec96e1273", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 979033, "ts_utc": "2026-12-06T16:45:38Z"}
