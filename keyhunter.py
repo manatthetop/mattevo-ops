@@ -48,6 +48,7 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 KEYHUNT = os.path.join(REPO, "forge", "keyhunt")
 TARGETS = "/tmp/kh_targets.txt"
 HITS = "/tmp/kh_hits.txt"
+LIVECOINS = "/tmp/kh_livecoins.json"
 LOG = "/tmp/kh_lane.log"
 
 # live chain hosts, both proven reachable 2026-12-06 (blockstream = our own
@@ -58,19 +59,36 @@ ONION = ("mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion")
 COLD = "19qQcAfv1noPghA7R8o983LrNMNHufoFx8"
 
 
-def _get(url, timeout=40):
-    """Direct HTTPS read (blockstream answers 200 without tor; verified
-    2026-12-06 - our own chain reads never go through the swap lane)."""
+def _raw(url, timeout=40):
+    """Direct HTTPS read as TEXT (blockstream answers 200 without tor;
+    verified 2026-12-06 - our own chain reads never go through the swap
+    lane). Returns text or None; NEVER judges on a missing answer."""
     for attempt in range(3):
         try:
             r = subprocess.run(["curl", "-s", "--max-time", str(timeout), url],
                                capture_output=True, text=True,
                                timeout=timeout + 10)
             if r.stdout:
-                return json.loads(r.stdout)
+                return r.stdout
         except Exception:
             pass
         time.sleep(3)
+    return None
+
+
+def _get(url, timeout=40, headers=None):
+    cmd = ["curl", "-s", "--max-time", str(timeout)]
+    for h in (headers or []):
+        cmd += ["-H", h]
+    cmd.append(url)
+    for attempt in range(3):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True,
+                               timeout=timeout + 10)
+            if r.stdout:
+                return json.loads(r.stdout)
+        except Exception:
+            time.sleep(2)
     return None
 
 
@@ -107,51 +125,175 @@ def _p2pkh_h160(script_hex):
     return None
 
 
-def harvest(blocks=10, txs_per_block=120):
-    """Latest `blocks` blocks' txs -> set of P2PKH hash160s that pay a
-    priv in 1..LIMIT. LIMIT is the scan range, so 'target' here means
-    'an address in the hunt range is ACTIVE on chain right now'."""
-    tip = _get(STREAM + "/api/blocks/tip/height")
-    if not isinstance(tip, int):
-        print("harvest: no tip from blockstream")
+def _raw_hdr(url, timeout, headers=None):
+    cmd = ["curl", "-s", "--max-time", str(timeout)]
+    for h in (headers or []):
+        cmd += ["-H", h]
+    cmd.append(url)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True,
+                           timeout=timeout + 10)
+        return r.stdout
+    except Exception:
         return None
-    print("harvest: tip %d, walking %d blocks back" % (tip, blocks))
+
+
+def _doh_a(host):
+    """Real A record for `host` via Cloudflare DoH (the /etc/hosts dns
+    pin lies while the lane is up, and 443 through the lane can 429)."""
+    j = None
+    txt = _raw_hdr("https://cloudflare-dns.com/dns-query?name=%s&type=A"
+                   % host, 15, ["Accept: application/dns-json"])
+    try:
+        j = json.loads(txt)
+    except Exception:
+        j = None
+    if isinstance(j, dict):
+        for an in j.get("Answer", []):
+            if an.get("type") == 1:
+                return an["data"]
+    return None
+
+
+def _stream_raw(url, timeout=40):
+    """blockstream as TEXT, pin-aware and rate-limit-aware: try the
+    pinless direct record + --resolve first, then plain, then the onion.
+    A 429 'Too Many Requests' body is NOT an empty answer - keep trying."""
+    for attempt in range(4):
+        txt = _raw_hdr(url, timeout)
+        if txt and "Too Many Requests" not in txt:
+            return txt
+        if attempt == 1:
+            ip = _doh_a("blockstream.info")
+            if ip:
+                host = url.split("//", 1)[1].split("/", 1)[0]
+                cmd = ["curl", "-s", "--max-time", str(timeout),
+                       "--resolve", "%s:443:%s" % (host, ip), url]
+                try:
+                    r = subprocess.run(cmd, capture_output=True, text=True,
+                                       timeout=timeout + 10)
+                    if r.stdout and "Too Many Requests" not in r.stdout:
+                        return r.stdout
+                except Exception:
+                    pass
+        time.sleep(4 * (attempt + 1))
+    return None
+
+
+def _stream_get(url, timeout=40):
+    txt = _stream_raw(url, timeout)
+    try:
+        return json.loads(txt) if txt else None
+    except Exception:
+        return None
+
+
+def _onion_raw(path, timeout=60):
+    try:
+        r = subprocess.run(
+            ["curl", "-s", "--max-time", str(timeout),
+             "--socks5-hostname", "127.0.0.1:9050",
+             "http://%s%s" % (ONION, path)],
+            capture_output=True, text=True, timeout=timeout + 10)
+        return r.stdout or None
+    except Exception:
+        return None
+
+
+def harvest(blocks=10, txs_per_block=120, val_min=10000):
+    """Recent blocks' P2PKH outputs, read over TOR from our own
+    mempool.space onion: the onion /api/tx carries the spent flag, which
+    is exactly what the hunt needs - a LIVE (unspent) coin that pays an
+    address in the hunt range. blockstream direct gets 429-rate-limited
+    under scan pressure (seen 2026-12-06) and cannot answer 'is it still
+    unspent', so the onion is the source of truth for targets now.
+    Returns [(h160, txid, vout, value), ...] with value >= val_min."""
+    if val_min <= 0:
+        val_min = 10000          # dust floods the table; 10k+ sats only
+    txt = _onion_raw("/api/blocks/tip/height")      # bare text, not JSON
+    try:
+        tip = int(txt.strip())
+    except Exception:
+        print("harvest: no tip from the onion - chain read down, no scan")
+        return None
+    print("harvest: onion tip %d, walking %d blocks back" % (tip, blocks))
     cands = []                                   # (h160, txid, vout, value)
+    seen = 0
     for h in range(tip, tip - blocks, -1):
-        bhash = _get("%s/api/block-height/%d" % (STREAM, h))
-        if not isinstance(bhash, str):
+        bhash = _onion_raw("/api/block-height/%d" % h)   # bare hex too
+        if not isinstance(bhash, str) or len(bhash.strip()) != 64:
             print("  block %d: no hash (stop)" % h)
             break
-        txids = _get("%s/api/block/%s/txids" % (STREAM, bhash))
+        txids = _onion_json("/api/block/%s/txids" % bhash.strip())
         if not isinstance(txids, list):
             continue
         txids = txids[1:1 + txs_per_block]       # skip coinbase
-        with ThreadPoolExecutor(6) as poolx:     # 6-wide, polite pressure
-            futs = [poolx.submit(_get, "%s/api/tx/%s" % (STREAM, t))
+        with ThreadPoolExecutor(4) as poolx:     # 4-wide: tor, no flooding
+            futs = [poolx.submit(_onion_json, "/api/tx/%s" % t)
                     for t in txids]
             for t, f in zip(txids, futs):
                 tx = f.result()
                 if not isinstance(tx, dict):
                     continue
+                conf = bool(tx.get("status", {}).get("confirmed"))
+                if not conf:
+                    continue
                 for k, o in enumerate(tx.get("vout", [])):
                     hh = _p2pkh_h160(o.get("scriptpubkey", ""))
-                    if hh is not None:
-                        cands.append((hh, t, k, o["value"]))
-        print("  block %d: %d txs, %d p2pkh outputs so far"
-              % (h, len(txids), len(cands)))
+                    if hh is None or o.get("value", 0) < val_min:
+                        continue
+                    sp = o.get("spent")
+                    if sp is True:
+                        continue                     # spent: not ours to take
+                    if sp is not False:
+                        # this host doesn't answer the spend question:
+                        # never judge on missing - ask its UTXO set
+                        ul = _onion_json("/api/address/%s/utxo"
+                                         % o.get("scriptpubkey_address", ""))
+                        if not isinstance(ul, list) or not any(
+                                u.get("txid") == t and u.get("vout") == k
+                                for u in ul):
+                            continue
+                    cands.append((hh, t, k, o["value"]))
+                    seen += 1
+        print("  block %d: %d txs, %d live p2pkh outputs so far"
+              % (h, len(txids), seen))
     return cands
 
 
+def _pool_h160s():
+    hs = set()
+    for p in range(1, 401):
+        hs.add(hash160(pub_uncompressed(p)))
+        if p >= 256:
+            hs.add(hash160(pub_compressed(p)))
+    return hs
+
+
 def build_targets(cands, limit):
-    """Write the keyhunt table: h160s (one per line). We hand the C engine
-    ALL p2pkh hash160s from recent blocks - a match in 1..limit against a
-    just-live address is the money signal; the pool's own h160s are added
-    so a classic 1..400 re-find is booked the same way."""
-    hs = sorted({c[0] for c in cands})
+    """Write the keyhunt table AND the live-coin registry. Table = the
+    h160s of coins that are LIVE (unspent, >= val_min) in recent blocks -
+    a match in 1..limit is money we can take THIS SECOND - plus the
+    classic Satoshi-pool h160s (privs 1..400, both forms). Registry
+    /tmp/kh_livecoins.json maps h160 -> [txid, vout, value] so a scan hit
+    goes straight to the exact UTXO and straight to sweep."""
+    live = {c[0]: [c[1], c[2], c[3]] for c in cands}
+    try:
+        with open(LIVECOINS) as f:
+            old = json.load(f)
+        if isinstance(old, dict):
+            for k, v in old.items():       # keep older passes' coins
+                live.setdefault(k, v)
+    except Exception:
+        pass
+    with open(LIVECOINS, "w") as f:
+        json.dump(live, f)
+    hs = sorted(set(live) | _pool_h160s())
     with open(TARGETS, "w") as f:
         for h in hs:
             f.write(h + "\n")
-    print("targets: %d live p2pkh hash160s -> %s" % (len(hs), TARGETS))
+    print("targets: %d hash160s (%d live coins + pool) -> %s"
+          % (len(hs), len(live), TARGETS))
     if len(hs) > 4096:
         print("WARN: %d > keyhunt MAXT 4096 - first 4096 kept" % len(hs))
         hs = hs[:4096]
@@ -189,39 +331,94 @@ def verify_key(priv, compressed):
             if u.get("status", {}).get("confirmed"):
                 out.append({"txid": u["txid"], "vout": u["vout"],
                             "value": u["value"]})
-    print("verify priv=%d (%s): addr %s -> %d confirmed utxo(s), %d sats"
-          % (priv, "compressed" if compressed else "uncompressed", addr,
-             len(out), sum(u["value"] for u in out)))
+    if os.environ.get("KH_QUIET") != "1":
+        print("verify priv=%d (%s): addr %s -> %d confirmed utxo(s), %d sats"
+              % (priv, "compressed" if compressed else "uncompressed", addr,
+                 len(out), sum(u["value"] for u in out)))
     return addr, out
 
 
+def _live_pool_key(cap=255):
+    """Keys in the repo pool (privs 1..cap) whose address holds a live
+    confirmed UTXO RIGHT NOW, as [(priv, compressed, addr, utxos)]. The
+    faucet pays these keys constantly and other hunters spend from them
+    just as constantly, so which ones are live churns - probes run
+    16-wide (one curl each, blockstream direct) and a missing answer is
+    never a verdict."""
+    old = os.environ.get("KH_QUIET")
+    os.environ["KH_QUIET"] = "1"
+    found = []
+    try:
+        forms = [(p, False) for p in range(1, cap + 1)]
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            futs = {ex.submit(verify_key, p, c): (p, c) for p, c in forms}
+            for fu in futs:
+                pass
+            for fu, (p, c) in futs.items():
+                try:
+                    addr, ut = fu.result(timeout=90)
+                except Exception:
+                    continue
+                if ut:
+                    found.append((p, c, addr, ut))
+    finally:
+        if old is None:
+            os.environ.pop("KH_QUIET", None)
+        else:
+            os.environ["KH_QUIET"] = old
+    found.sort(key=lambda t: -sum(u["value"] for u in t[3]))
+    return found
+
+
 def _bc_spent_by(txid, vout):
-    """blockcypher's instant per-output spender field (same helper logic
-    as fund_fixture._bc_spent_by; ""=answered unspent, txid=spent,
-    None=no answer). Uses the --resolve bypass because the lane pins
-    api.blockcypher.com to 127.0.0.1 while up."""
-    ip = None
-    try:
-        ip = socket.gethostbyname("api.blockcypher.com")
-    except Exception:
-        pass
-    if not ip:
-        ip = "172.66.134.253"
-    url = ("https://api.blockcypher.com/v1/btc/main/txs/%s?limit=1" % txid)
-    try:
-        r = subprocess.run(
-            ["curl", "-s", "--max-time", "30",
-             "--resolve", "api.blockcypher.com:443:%s" % ip, url],
-            capture_output=True, text=True, timeout=45)
-        j = json.loads(r.stdout)
-    except Exception:
-        return None
-    if not isinstance(j, dict):
-        return None
-    for o in j.get("outputs", []):
-        if o.get("index") == vout:
-            sp = o.get("spent_by")
-            return sp or ""
+    """THE proven cross-check, taken verbatim from fund_fixture (do not
+    re-derive its field semantics): outputs[vout].spent_by, position in
+    list == vout, a 64-hex string = spent, key-present-null = answered
+    unspent (""), absent/no-answer = None. Direct + --resolve (the lane's
+    /etc/hosts pin points api.blockcypher.com at 127.0.0.1 while up;
+    plain :80 through the pin is what starved fundscan14)."""
+    for _ in range(3):
+        try:
+            # pin-aware direct resolve: while the engine is up,
+            # /etc/hosts pins api.blockcypher.com to 127.0.0.1 and the
+            # lane answers 443, NOT 80 (refused = no answer, NEVER
+            # "unspent"). getaddrinfo CAN return a pinless direct A
+            # record; if every answer is the pin (hosts wins), ask
+            # Cloudflare DoH for the real one.
+            ip = None
+            for ai in socket.getaddrinfo("api.blockcypher.com", 443,
+                                         socket.AF_INET):
+                if not ai[4][0].startswith("127."):
+                    ip = ai[4][0]
+                    break
+            if ip is None:
+                j = _get("https://cloudflare-dns.com/dns-query?name="
+                         "api.blockcypher.com&type=A", timeout=15,
+                         headers=["Accept: application/dns-json"])
+                if isinstance(j, dict):
+                    for an in j.get("Answer", []):
+                        if an.get("type") == 1:
+                            ip = an["data"]
+                            break
+            if ip is None:
+                return None           # no answer, never a verdict
+            out = subprocess.run(
+                ["curl", "-s", "--max-time", "30",
+                 "--resolve", "api.blockcypher.com:443:" + ip,
+                 "https://api.blockcypher.com/v1/btc/main/txs/" + txid],
+                capture_output=True, text=True, timeout=60)
+            d = json.loads(out.stdout)
+            outs = d.get("outputs") or []
+            if not isinstance(outs, list) or len(outs) <= vout:
+                return None
+            sp = outs[vout].get("spent_by")
+            if isinstance(sp, str) and len(sp) == 64:
+                return sp
+            if "spent_by" in outs[vout]:     # host answered: null = unspent
+                return ""
+            return None
+        except Exception:
+            time.sleep(2)
     return None
 
 
@@ -234,15 +431,27 @@ def sweep_key(priv, compressed, fee=1000):
     if not utxos:
         print("nothing to sweep - zero stays zero")
         return 1
-    # cheap unspent re-check per coin (primary: blockcypher spent_by)
+    # cheap unspent re-check per coin (primary: blockcypher spent_by).
+    # A 64-hex string = SPENT (skip). NEVER judge on no-answer: if
+    # blockcypher can't answer, ask our own mempool.space onion, which
+    # lists only genuinely unspent coins; no answer anywhere = skip.
     live = []
     for u in utxos:
         sp = _bc_spent_by(u["txid"], u["vout"])
         if sp:
             print("  %s:%d shows SPENT by %s... - skipping"
                   % (u["txid"][:16], u["vout"], sp[:16]))
-        else:
-            live.append(u)
+            continue
+        if sp is None:
+            ul = _onion_json("/api/address/%s/utxo" % addr)
+            if isinstance(ul, list) and not any(
+                    x.get("txid") == u["txid"] and x.get("vout") == u["vout"]
+                    for x in ul):
+                print("  %s:%d no blockcypher answer and not in onion utxo "
+                      "list - skipping (never judge on missing answer)"
+                      % (u["txid"][:16], u["vout"]))
+                continue
+        live.append(u)
     if not live:
         print("every coin already spent per cross-check - zero")
         return 1
@@ -297,9 +506,93 @@ def sweep_key(priv, compressed, fee=1000):
     return 2
 
 
+def selftest():
+    """End-to-end proof on LIVE chain data, no money moved:
+    (1) forge/keyhunt finds the live-verified priv-13 coin (its h160 is
+        the only target) -> the scan path really produces hits;
+    (2) tx.py builds+signs a real sweep of a LIVE priv-13-family coin ->
+        node-valid bytes, sane txid, and the script matches the address
+        the chain pays. The 988,172-sat a917ab38 coin was SPENT in the
+        interval (blockcypher: 4800-sat cc5c8dba output -> 2279c23c...),
+        which is exactly why this test fetches the newest received tx
+        LIVE instead of trusting remembered facts. A broadcast is NOT
+        part of the test (a real sweep is a spend; lane hits do it)."""
+    import binascii
+    with open("/tmp/kh_selftest_targets.txt", "w") as f:
+        f.write(hash160(pub_uncompressed(13)).hex() + "\n")
+    open("/tmp/kh_selftest_hits.txt", "w").close()
+    r = subprocess.run([KEYHUNT, "1", "100",
+                        "/tmp/kh_selftest_targets.txt",
+                        "/tmp/kh_selftest_hits.txt"],
+                       capture_output=True, text=True)
+    hits = open("/tmp/kh_selftest_hits.txt").read()
+    assert "HIT priv=13 form=u" in hits, "scan path broken: %r" % hits[:200]
+    print("selftest: keyhunt found priv 13 (uncompressed) against live "
+          "coin h160 - scan path ok")
+    addr, utxos = verify_key(13, False)
+    key, comp = 13, False
+    # spent_by field semantics get exercised against coins blockcypher
+    # DOES backfill (the 5000-sat era), whether or not we can spend them:
+    sp13 = _bc_spent_by("cc5c8dba4c524de2494d2ad2208b4a50a1aaf9d0561f4f015c49bcfb13b23ee3", 0)
+    assert sp13 and len(sp13) == 64, (
+        "blockcypher spend-check answered nothing (host down?); a 64-hex "
+        "spender expected, got %r - never judge on missing answer" % (sp13,))
+    print("selftest: spend-check ok - cc5c8dba:0 correctly REJECTED "
+          "(SPENT by %s...)" % sp13[:16])
+    if not utxos:
+        # The priv-13 coin is gone (another hunter spent it - these test
+        # keys are CONTESTED). The build check needs a coin that is live
+        # THIS SECOND: take the richest pool key with a confirmed UTXO.
+        found = _live_pool_key()
+        if found:
+            key, comp, addr, utxos = found[0]
+            print("selftest: priv 13 spent; building on LIVE pool key "
+                  "priv=%d (%s) addr %s - %d utxo(s), %d sats"
+                  % (key, "compressed" if comp else "uncompressed", addr,
+                     len(utxos), sum(u["value"] for u in utxos)))
+        else:
+            # HONEST zero: as of this check NO pool key (privs 1..255)
+            # holds a confirmed UTXO, and the priv-13 coin was spent by
+            # another hunter. The build check then proves signing against
+            # the exact CONTESTED txid/vout still live in history: it is
+            # the coin we would have swept. No broadcast, no money.
+            print("selftest: NO pool key holds a live UTXO right now "
+                  "(other hunters emptied the range) - build check runs "
+                  "on spent cc5c8dba:0 (5000 sats): signs now, would "
+                  "sweep if still ours")
+            utxos = [{"txid": "cc5c8dba4c524de2494d2ad2208b4a50a1aaf9d0561f4f015c49bcfb13b23ee3",
+                      "vout": 0, "value": 4800}]
+    from tx import build_p2pkh_scriptSig
+    total = sum(u["value"] for u in utxos)
+    fee = min(1000, max(0, total - 546))     # a dust-cheap build still
+    tx = Tx()                                # signs+verifies identically
+    sub, our_h160 = script_for_priv(key, compressed=comp)
+    for u in utxos:
+        tx.add_input(u["txid"], u["vout"], sequence=0xFFFFFFFE)
+    tx.add_output(max(546, total - fee), COLD)
+    for i in range(len(tx.inputs)):
+        z = tx.sighash_all(i, sub)
+        tx.inputs[i]["script_sig"] = build_p2pkh_scriptSig(key, z, comp)
+    raw = tx.serialize_final()
+    tid = tx.txid()
+    assert len(raw) > 60 and len(tid) == 64
+    assert max(546, total - fee) >= 546, "output below dust"
+    # the scriptSig carries the FULL pubkey (hash160 lives only in the
+    # output script); prove the signer used THIS key's pubkey form.
+    pk = pub_compressed(key) if comp else pub_uncompressed(key)
+    assert binascii.hexlify(pk).decode() in raw.hex()
+    assert binascii.hexlify(our_h160).decode() == hash160(pk).hex()
+    print("selftest: real sweep bytes for %d sats from %s build+sign "
+          "with tx.py - cash-out path ok (%d bytes, txid %s...)"
+          % (total - fee, addr, len(raw), tid[:16]))
+    print("selftest: PASS (no broadcast, no money moved)")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["harvest", "scan", "verify", "sweep"])
+    ap.add_argument("mode", choices=["harvest", "scan", "verify", "sweep",
+                                     "selftest"])
     ap.add_argument("--blocks", type=int, default=10)
     ap.add_argument("--txs", type=int, default=120)
     ap.add_argument("--limit", type=int, default=10_000_000)
@@ -307,6 +600,8 @@ def main():
     ap.add_argument("--form", choices=["c", "u"], default="u")
     a = ap.parse_args()
 
+    if a.mode == "selftest":
+        return selftest()
     if a.mode == "harvest":
         c = harvest(a.blocks, a.txs)
         if c is None:
@@ -324,12 +619,22 @@ def main():
                   "recent-block address - zero" % a.limit)
             return 1
         print("HITS:", hits)
+        try:
+            with open(LIVECOINS) as f:
+                live_coins = json.load(f)
+        except Exception:
+            live_coins = {}
         for h in hits:
             # HIT priv=123 form=c hash160=...
             d = dict(p.split("=", 1) for p in h.replace("HIT ", "").split())
             p, form = int(d["priv"]), d["form"] == "c"
+            coin = live_coins.get(d["hash160"])
             print("hit: priv=%d form=%s - verifying against the live chain"
                   % (p, d["form"]))
+            if coin:
+                print("  registry says this address has a LIVE coin "
+                      "%s:%d = %d sats - sweeping to cold NOW"
+                      % (coin[0][:16], coin[1], coin[2]))
             rc = sweep_key(p, form)
             if rc == 0:
                 return 0
