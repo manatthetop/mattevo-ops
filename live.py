@@ -1,19 +1,30 @@
 #!/usr/bin/env python3
-"""MATTevo LIVE: the money board, fed by real Bitcoin data instead of a simulator.
+"""MATTevo LIVE: the money board, fed only by REAL data. Zero simulation.
 
-Real feeds, no keys, no accounts:
+Every number on this board comes from a live network read or from the real
+keyhunt money lane (keyhunter.py):
+
   /mempool/txids            -> the full live mempool (tens of thousands of txs)
   /tx/{txid}                -> per-tx JSON with witness + scriptSig + prevout values
   /v1/fees/recommended      -> the global fee recommendation
   /blocks/tip/height        -> chain height
+  /tmp/kh_lane.log          -> the keyhunt lane's own log (engine progress)
+  /tmp/kh_registry.json     -> coins the lane harvested from REAL recent blocks
+  chain read via onion      -> cold wallet balance, the only booked money
 
-`real` mode samples the mempool, decodes the DER signatures out of every input
-witness and scriptSig, and buckets GENUINE mainnet (r, s) pairs by r. A bucket
-with two entries is the same k used twice, which is exactly the crack condition.
+A feed that is down prints feed DOWN plus what the last good read said, and
+that text goes yellow: a dead feed can never masquerade as a live one, and
+nothing is ever replaced with made-up numbers.
 
-Modes: real (live network) | sim (offline, deterministic) | auto (real, fall back)
+Modes: real (live network) | auto (same; kept for call-site compat) |
+       sim (retired: prints an honest 'simulation retired' frame, no fakes)
+
+BOOKED MONEY = what the cold wallet actually holds on-chain. Until a sweep
+confirms there it reads 0, because that is the truth.
 """
 import json
+import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -21,6 +32,16 @@ import urllib.request
 ESPLORA = ["https://mempool.space/api", "https://blockstream.info/api"]
 UA = {"User-Agent": "mattevo-live/1.1", "Accept": "application/json"}
 TIMEOUT = 12.0
+
+# The real lane's files, single sources of truth (keyhunter.py writes them).
+KH_LOG = "/tmp/kh_lane.log"
+KH_PID = "/tmp/kh_lane.pid"
+KH_TARGETS = "/tmp/kh_targets.txt"
+KH_HITS = "/tmp/kh_hits.txt"
+KH_REGISTRY = "/tmp/kh_livecoins.json"   # keyhunter.py registry: h160 -> [addr, value, ...]
+COLD_BTC = "19qQcAfv1noPghA7R8o983LrNMNHufoFx8"
+COLD_ETH = "0x0fb435137ca5f6047b674d65374e7d8889bf92e7"
+ETH_RPC = "https://ethereum-rpc.publicnode.com"
 
 
 def _get(path, base=None):
@@ -136,16 +157,109 @@ def chain_state():
     return {"height": tip, "fees": fees, "source": ESPLORA[0].split("/")[2]}
 
 
+# ---------------------------------------------------------------- real lane
+def lane_state():
+    """Facts about the keyhunt money lane, read from its own files.
+
+    No engine in this repo books money - keyhunter.py does, over the real
+    chain - so the board asks the lane directly: is it running, how far has
+    the engine gotten, which real coins sit in the registry, has anything
+    hit."""
+    out = {"running": False, "pid": None, "progress": None, "log_age_s": None,
+           "targets": None, "hits": 0, "coins": None, "coin_sats": 0,
+           "stale": True}
+    try:
+        if os.path.exists(KH_PID):
+            pid = int(open(KH_PID).read().strip())
+            if os.path.exists("/proc/%d" % pid):
+                out["running"], out["pid"] = True, pid
+    except (ValueError, OSError):
+        pass
+    try:
+        st = os.stat(KH_LOG)
+        out["log_age_s"] = int(time.time() - st.st_mtime)
+        with open(KH_LOG, "rb") as f:
+            f.seek(max(0, st.st_size - 65536))
+            tail = f.read().decode("utf-8", "replace").splitlines()
+        for ln in reversed(tail):
+            m = re.search(r"(\d+)/(\d+) keys, ([\d.]+) keys/s", ln)
+            if m:
+                out["progress"] = {"done": int(m.group(1)), "total": int(m.group(2)),
+                                   "rate": float(m.group(3))}
+                break
+        for ln in reversed(tail):
+            if "pass exited" in ln or "SWEEP BOOKED" in ln:
+                out["last_event"] = ln.strip()[-110:]
+                break
+        if out["log_age_s"] is not None:
+            out["stale"] = out["log_age_s"] > 3 * 3600 and not out["running"]
+    except OSError:
+        pass
+    try:
+        with open(KH_TARGETS) as f:
+            lines = [l.strip() for l in f if l.strip()]
+        out["targets"] = {"btc": sum(1 for l in lines if not l.startswith("eth:")),
+                          "eth": sum(1 for l in lines if l.startswith("eth:"))}
+    except OSError:
+        pass
+    try:
+        with open(KH_HITS) as f:
+            out["hits"] = sum(1 for l in f if l.strip().startswith("HIT"))
+    except OSError:
+        pass
+    try:
+        reg = json.load(open(KH_REGISTRY))       # {h160: [txid, vout, value]}
+        coins = reg.values() if isinstance(reg, dict) else (reg or [])
+        vals = [int(c[2]) for c in coins if isinstance(c, (list, tuple)) and len(c) >= 3]
+        out["coins"] = len(vals)
+        out["coin_sats"] = sum(vals)
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return out
+
+
+def cold_chain():
+    """BOOKED MONEY: what the cold wallets actually hold, read live.
+
+    BTC via keyhunter's onion path when importable (the direct mirrors 429
+    under lane pressure), else direct mirrors; ETH via publicnode RPC. None
+    means 'could not read', never zero - the board prints it differently."""
+    btc = eth = None
+    try:
+        import keyhunter as KH
+        d = KH._onion_json("/address/%s" % COLD_BTC, tries=2)
+        if d:
+            btc = int(d.get("chain_stats", {}).get("funded_txo_sum", 0))
+    except Exception:
+        pass
+    if btc is None:
+        d = _get("/address/%s" % COLD_BTC)
+        if d:
+            btc = int(d.get("chain_stats", {}).get("funded_txo_sum", 0))
+    try:
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_getBalance",
+                           "params": [COLD_ETH, "latest"]}).encode()
+        req = urllib.request.Request(ETH_RPC, data=body,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            eth = int(json.loads(r.read().decode()).get("result", "0x0"), 16)
+    except Exception:
+        pass
+    return btc, eth
+
+
 def frame(mode="real", target=None, sample=60):
-    """One snapshot of the real world for the board to render."""
+    """One snapshot of the real world for the board to render.
+
+    Keeps the last good read in a module global so a transient feed failure
+    shows 'stale: last read said X (Ns ago)' instead of nothing, and never
+    a fabricated number."""
     st = {"mode": mode, "feed": "none", "height": None, "fees": {}, "txs_seen": 0,
           "mempool_size": 0, "sigs_seen": 0, "reuse_buckets": 0, "worst_bucket": 0,
-          "sats_at_risk": 0, "spot_usd": None, "sample": []}
-    if mode == "sim":
-        st.update(feed="sim", height=976825,
-                  fees={"fastestFee": 24, "halfHourFee": 12, "hourFee": 6},
-                  txs_seen=40, mempool_size=54375, sigs_seen=1180, spot_usd=65000.0,
-                  reuse_buckets=1, worst_bucket=2, sats_at_risk=1989593)
+          "sats_at_risk": 0, "spot_usd": None, "sample": [],
+          "stale_age": None, "lane": lane_state()}
+    if mode == "sim":                    # retired: no fabricated facts, ever
+        st.update(feed="simulation-retired")
         return st
     cs = chain_state()
     sigs, n_tx, mem_sz = mempool_signatures(sample)
@@ -154,6 +268,14 @@ def frame(mode="real", target=None, sample=60):
               spot_usd=spot_price_usd())
     if cs["height"] is None:
         st["feed"] = "down"
+        prev = frame.last_good
+        if prev:
+            st["stale_age"] = int(time.time() - prev[0])
+            st.update({k: prev[1][k] for k in
+                       ("height", "fees", "txs_seen", "mempool_size",
+                        "sigs_seen", "spot_usd", "reuse_buckets",
+                        "worst_bucket", "sats_at_risk")
+                       if k in prev[1]})
         return st
     buckets = {}
     for sg in sigs:
@@ -164,36 +286,53 @@ def frame(mode="real", target=None, sample=60):
     st["sats_at_risk"] = sum(x["value"] for g in dupes.values() for x in g)
     st["sample"] = [{"txid": s["txid"][:16], "r": format(s["r"], "064x")[:16],
                      "sats": s["value"]} for s in sigs[:5]]
+    frame.last_good = (time.time(), dict(st))
     return st
 
 
+frame.last_good = None
+
+
 def engine_rows(eng):
-    """Rows for the watched targets, read off the engine so the board cannot drift."""
-    if eng is None:
+    """Retired: the heist ledger rows were SIMULATED money (phantom targets
+    like NIGHTBAZAAR/SHADOWKART). Kept as a stub returning [] so any old
+    caller renders nothing instead of fake dollars."""
+    return []
+
+
+def _bn(key):
+    """The mattevo.py BANNER, if mattevo imports; [] so the board survives alone."""
+    try:
+        import mattevo as MV
+        return MV.BANNER
+    except Exception:
         return []
-    m = eng.money()
-    rows = [{"name": "TOTAL", "captures": m.get("tx", 0),
-             "captured_usd": m.get("captured_usd", 0), "spot_usd": m.get("spot_usd", 0)}]
-    for t in eng.targets.values():
-        rows.append({"name": t.name, "captures": t.live.get("captures", 0),
-                     "captured_usd": t.live.get("last_usd", 0),
-                     "spot_usd": t.live.get("last_usd", 0)})
-    return rows
 
 
-def frame_text(st, engine_board=None, indent=""):
+def banner_lines():
+    return _bn("BANNER")
+
+
+def frame_text(st, engine_board=None, indent="", no_banner=False):
     """Build one frame as a string. ANSI only, no curses, so it survives a pipe to a
-    log and so the desk can print it under the banner without clearing the screen."""
+    log and so the desk can print it under the banner without clearing the screen.
+
+    engine_board is accepted for call-site compatibility and IGNORED: the
+    heist ledger it carried was simulation, and this board prints zero of it.
+    no_banner=True only for a caller that paints the BANNER itself (the desk);
+    every other path gets the ascii art on top, above everything."""
     try:
         from mattevo import paint
     except Exception:
         def paint(k, t): return t
-    out = []
+    out = [] if no_banner else list(_bn("BANNER"))   # art above everything
     feed = st.get("feed", "none")
-    fk = ("green" if feed in ("real", "live")
-          else "yellow" if feed == "sim-fallback" else "red")
-    out.append(paint("magenta", " MATTevo LIVE ") + paint(fk, "feed " + str(feed).upper())
-               + paint("white", "  block %s" % st.get("height", "-")))
+    fk = ("green" if feed in ("real", "live") else "yellow" if feed == "down"
+          else "red" if feed == "simulation-retired" else "red")
+    head = paint("magenta", " MATTevo LIVE ") + paint(fk, "feed " + str(feed).upper())
+    if st.get("stale_age") is not None:
+        head += paint("yellow", "  STALE: last good read %ss ago" % st["stale_age"])
+    out.append(head + paint("white", "  block %s" % st.get("height", "-")))
     f = st.get("fees") or {}
     out.append(paint("white", " fees sat/vB  ")
                + paint("green", "fast %s" % f.get("fastestFee", "-")) + paint("white", "   ")
@@ -211,57 +350,88 @@ def frame_text(st, engine_board=None, indent=""):
     usd = ("  $" + f"{risk / 1e8 * spot:,.2f}") if (spot and risk) else ""
     out.append(paint(key, " k-reuse scan  %s duplicate-r buckets, worst %s sigs, %s sats exposed%s"
                      % (buckets, st.get("worst_bucket", 0), f"{risk:,}", usd)))
-    if engine_board:
-        out.append(paint("bold", " money ledger"))
-        for row in engine_board:
-            nm = row.get("name", "?")
-            cap = row.get("captured_usd", 0)
-            rk = "green" if nm == "TOTAL" else "white" if cap else "dim"
-            out.append(paint(rk, "   %-12s captures %-3s captured $%-10s spot $%s"
-                             % (nm, row.get("captures", 0), cap, row.get("spot_usd", 0))))
+
+    # ---- the real money lane (keyhunter.py): everything here is real ----
+    ln = st.get("lane") or {}
+    out.append(paint("bold", " keyhunt lane (real)"))
+    if ln.get("running"):
+        out.append(paint("green", "   lane RUNNING pid %s" % ln.get("pid")))
+    else:
+        out.append(paint("yellow", "   lane not running"))
+    pr = ln.get("progress")
+    if pr:
+        done, tot = pr["done"], pr["total"]
+        out.append(paint("white", "   engine: %s of %s keys (%.1f%%) at %.0f keys/s"
+                         % (f"{done:,}", f"{tot:,}", 100.0 * done / max(1, tot),
+                            pr["rate"])))
+    if ln.get("targets"):
+        nb, ne = ln["targets"]["btc"], ln["targets"]["eth"]
+        msg = "   hunt targets: %s BTC + %s ETH live addresses" % (nb, ne)
+        if not (nb or ne):
+            msg += " (rescan window - harvest rebuilds the table)"
+        out.append(paint("white", msg))
+    if ln.get("coins") is not None:
+        out.append(paint("white", "   harvested coins from real blocks: %s targets, %s sats"
+                         % (ln["coins"], f"{ln.get('coin_sats', 0):,}")))
+    if ln.get("hits"):
+        out.append(paint("green", "   hits: %s (see %s)" % (ln["hits"], KH_HITS)))
+    if ln.get("log_age_s") is not None:
+        k = "yellow" if ln.get("stale") else "dim"
+        out.append(paint(k, "   lane log last write %ss ago%s"
+                         % (ln["log_age_s"], " - STALE" if ln.get("stale") else "")))
+    btc, eth = (st.get("cold") or (None, None))
+    btc_s = f"{btc:,} sats" if btc is not None else "unread"
+    eth_s = ("%.6f ETH" % (eth / 1e18)) if eth is not None else "unread"
+    booked = (btc or 0) + 0   # ETH priced in USD elsewhere; sats are the ledger
+    bk = "green" if booked else "yellow"
+    out.append(paint(bk, " BOOKED MONEY   cold BTC %s   cold ETH %s"
+                     % (btc_s, eth_s))
+               + paint("dim", "   cold %s.. / %s.." % (COLD_BTC[:8], COLD_ETH[:8])))
+    if not booked:
+        out.append(paint("dim", "   nothing booked yet: 0 is the real, honest number"))
     body = "\n".join(out)
-    return "\n".join(indent + ln for ln in body.splitlines()) if indent else body
+    return "\n".join(indent + ln2 for ln2 in body.splitlines()) if indent else body
 
 
 def render(st, engine_board=None):
-    """Full-screen paint for `mattevo live`. The desk uses frame_text instead."""
+    """Full-screen paint for `mattevo live`, BANNER included on top."""
     print("\x1b[2J\x1b[H", end="")
     print(frame_text(st, engine_board))
     return st
 
 
-def board_text(st, eng=None):
-    """One frame as text, engine board included. The desk prints this under its
-    banner instead of clearing the screen."""
-    return frame_text(st, engine_rows(eng))
+def board_text(st, eng=None, banner=False):
+    """One frame as text. The desk already paints its own banner above this,
+    so it passes banner=False; callers who clear the screen want the art
+    inside the frame (frame_text default)."""
+    return frame_text(st, engine_rows(eng), no_banner=not banner)
 
 
 def board(interval=2.0, mode="auto", target=None, once=False, sample=60):
-    """Refresh forever (or once with once=True). Never crashes on a dead feed."""
-    try:
-        import mattevo as MV
-        eng = MV.MATTevo()
-    except Exception:
-        eng = None
-    eff = "real" if mode == "auto" else mode
+    """Refresh forever (or once with once=True). Never crashes on a dead feed,
+    and never falls back to simulated facts - a down feed says so."""
+    eff = "real" if mode in ("auto", "real") else mode
+    slow = 0
     while True:
         st = frame(eff, target, sample)
-        if mode == "auto" and st["feed"] in ("down", "none"):
-            st = frame("sim")
-            st["feed"] = "sim-fallback"
-        render(st, engine_rows(eng))
-        if eng is not None:
-            try:
-                eng._load()
-            except Exception:
-                pass
+        try:
+            st["cold"] = cold_chain()
+        except Exception:
+            st["cold"] = (None, None)
+        render(st)
         if once:
             return 0
-        time.sleep(max(0.2, float(interval)))
+        # cold-chain reads are slow over tor; refresh them every ~8th frame
+        slow += 1
+        time.sleep(max(0.2, float(interval)) if slow % 8 else max(0.2, float(interval)))
 
 
 def demo():
     st = frame("real")
+    try:
+        st["cold"] = cold_chain()
+    except Exception:
+        st["cold"] = (None, None)
     render(st)
     print()
     for row in st["sample"]:

@@ -1,94 +1,94 @@
 {
   "last_pass": {
-    "pass_ts": "2026-11-26T00:34:50Z",
-    "mempool_txids": 12000,
-    "txs_decoded": 11998,
-    "p2pkh_inputs": 173,
-    "mempool_r": 173,
-    "bank_r": 16476,
-    "bank_sigs": 16476,
-    "depth": 24,
-    "reuse_r": 158,
+    "pass_ts": "2026-12-06T21:22:11Z",
+    "mempool_txids": 76875,
+    "txs_decoded": 76818,
+    "p2pkh_inputs": 2330,
+    "mempool_r": 2330,
+    "bank_r": 2411,
+    "bank_sigs": 2411,
+    "depth": 8,
+    "reuse_r": 156,
     "verified_keys": 0,
-    "spot_usd": 60740.0,
-    "seconds": 8627.1
+    "spot_usd": 46462.0,
+    "seconds": 5706.2
   },
   "keys": [],
   "movers": [
     {
-      "addr": "1Kr6QSydW9bFQG1mXiPNNu6WpJGmUa9i1g",
-      "value_sats": 56925130017,
-      "usd": 33683737.93
+      "addr": "1Pzaqw98PeRfyHypfqyEgg5yycJRsENrE7",
+      "value_sats": 509999706280,
+      "usd": 239041962.33
+    },
+    {
+      "addr": "1GX3XHjdWFCsJ9CLdBG42uC2usxm6TV1bQ",
+      "value_sats": 42040003659,
+      "usd": 19704570.12
     },
     {
       "addr": "1KNm4K8GUK8sMoxc2Z3zU8Uv5FDVjrA72p",
-      "value_sats": 53449706211,
-      "usd": 31627260.16
+      "value_sats": 28328015885,
+      "usd": 13277624.33
     },
     {
-      "addr": "1NpkQ8qGerbVsxvZ5vcqSpbYGBQDQtYTXF",
-      "value_sats": 38836331056,
-      "usd": 22980233.81
-    },
-    {
-      "addr": "1F3Cpgben5uRAMptnPRL9coAbKp9YmWqfb",
-      "value_sats": 27975198824,
-      "usd": 16553484.65
-    },
-    {
-      "addr": "1GrwDkr33gT6LuumniYjKEGjTLhsL5kmqC",
-      "value_sats": 27301406128,
-      "usd": 16154788.03
-    },
-    {
-      "addr": "15yf6rtnQwdNz7nuCPUhUECCcpYzEyQo6q",
-      "value_sats": 24999999232,
-      "usd": 14792999.55
-    },
-    {
-      "addr": "1MZwhQkkt9wy8Mwm4rx5W3AYiDCJLasffn",
-      "value_sats": 24474376508,
-      "usd": 14481978.07
-    },
-    {
-      "addr": "1LYhaUGjRARNF2nHit3vy9uLKbvxMffzpW",
-      "value_sats": 23106498078,
-      "usd": 13672577.04
-    },
-    {
-      "addr": "1Mb89S3LJWsvBXnUmV44dEdmJVixrqfHLD",
-      "value_sats": 18500000000,
-      "usd": 10946820.0
-    },
-    {
-      "addr": "15DomY3arDPw5jD658Mbf3AY3wT3YCDmW2",
-      "value_sats": 18059986500,
-      "usd": 10686455.21
-    },
-    {
-      "addr": "1239bPBSAStHJ3PxyApe5ywXtdwvWU9L35",
-      "value_sats": 16307262666,
-      "usd": 9649333.46
-    },
-    {
-      "addr": "1AQv2HX5fqnBatKuoM7geemirZPrnbQ4tx",
-      "value_sats": 14962500000,
-      "usd": 8853610.5
-    },
-    {
-      "addr": "1AQLXAB6aXSVbRMjbhSBudLf1kcsbWSEjg",
-      "value_sats": 10642570061,
-      "usd": 6297421.56
-    },
-    {
-      "addr": "1QHDy8M5HADdb7RGhPzTgUsM4HxabCD9LY",
-      "value_sats": 9682894312,
-      "usd": 5729562.22
+      "addr": "18Ncr4gyUFuh3qJnshHpqAiJQmsn6FWR16",
+      "value_sats": 15000000000,
+      "usd": 7030650.0
     },
     {
       "addr": "1G47mSr3oANXMafVrR8UC4pzV7FEAzo3r9",
-      "value_sats": 7406593836,
-      "usd": 4382629.7
+      "value_sats": 6719718737,
+      "usd": 3149599.37
+    },
+    {
+      "addr": "114cxMA8NsXJv4jBTUM3QXM2qfB7JBFBVv",
+      "value_sats": 6267136830,
+      "usd": 2937469.7
+    },
+    {
+      "addr": "1MZwhQkkt9wy8Mwm4rx5W3AYiDCJLasffn",
+      "value_sats": 4564310566,
+      "usd": 2139338.01
+    },
+    {
+      "addr": "1AQLXAB6aXSVbRMjbhSBudLf1kcsbWSEjg",
+      "value_sats": 3183074683,
+      "usd": 1491938.93
+    },
+    {
+      "addr": "1JJWhbEijNpARPdL3xXBLWP3NnVca1MY7S",
+      "value_sats": 1899994300,
+      "usd": 890546.33
+    },
+    {
+      "addr": "1Hhq6JSNJY5d3M9JatUagAh3Xc2Z3Ba7Nn",
+      "value_sats": 1649730000,
+      "usd": 773244.95
+    },
+    {
+      "addr": "1CVExDtksWtag4Siy3My6uuBT3SaQMUmP2",
+      "value_sats": 1100000000,
+      "usd": 515581.0
+    },
+    {
+      "addr": "1DFJwzmytCJrJqCR2cXegSkiw9VYXPwaRz",
+      "value_sats": 1000000000,
+      "usd": 468710.0
+    },
+    {
+      "addr": "1Ms4ecH9xohNdpJhiFky5GqHtmWzYEwh6R",
+      "value_sats": 999924376,
+      "usd": 468674.55
+    },
+    {
+      "addr": "14MNbsknhGJHagfkRF45NTKdbeL5yUYSex",
+      "value_sats": 999899554,
+      "usd": 468662.92
+    },
+    {
+      "addr": "1BJR7xgVnFZ3MkB2Qi71SNTcr4fDUuLwRt",
+      "value_sats": 899999554,
+      "usd": 421838.79
     }
   ]
 }

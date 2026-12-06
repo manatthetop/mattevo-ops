@@ -437,20 +437,29 @@ class MATTevo:
         self.log("which target? name it, or keep one live target on the bench", "yellow")
         return None
     def summary(self):
-        cap = sum(t.captured_usd for t in self.targets.values())
-        net = self.spot["spot_usd"]
+        """Honest status. The heist ledger and its vault dollars are a SIMULATION
+        (offline scenario model, phantom targets), so they are labelled as such
+        and are never the money answer. BOOKED MONEY = what the cold wallets
+        actually hold on-chain, read live by live.cold_chain(); 0 until a sweep
+        confirms there."""
         lines = [paint("white", "  TARGETS")]
         for t in self.targets.values():
             lines.append(paint("white", f"    {t.name:<22} {t.state:<11} ${t.captured_usd:,.2f}"))
         if not self.targets:
             lines.append(paint("yellow", "    (empty)"))
-        m = self.money()
-        lines.append(paint("green", f"  MONEY      ledger ${cap:,.2f} across {m['tx']} entries"
-                                   f"  ({m['sats']:,} sats nominal)"))
-        lines.append(paint("green", f"  VAULT      ${m['vault_total_usd']:,.2f} banked at "
-                                   f"${HS.USD_PER_BTC:,.0f}/BTC  cold ${m['cold_usd']:,.2f}"
-                                   f"  ({m['cold_sats']:,} sats)  "
-                                   f"{m['interceptions']} interceptions"))
+        lines.append(paint("yellow", "  heist ledger is SIMULATION (scenario model, "
+                                     "not spendable money)"))
+        try:
+            import live
+            btc, eth = live.cold_chain()
+            lines.append(paint("green" if (btc or eth) else "yellow",
+                               "  BOOKED MONEY  cold BTC %s   cold ETH %s"
+                               % (f"{btc:,} sats" if btc is not None else "unread",
+                                  ("%.6f ETH" % (eth / 1e18)) if eth is not None else "unread")))
+            if not (btc or eth):
+                lines.append(paint("dim", "    0 on-chain = nothing booked yet; the honest number"))
+        except Exception as exc:
+            lines.append(paint("yellow", f"  BOOKED MONEY  chain read failed: {exc}"))
         lines.append(paint("white", f"  FILES      {ROOT}"))
         return "\n".join(lines)
     def bench(self):
@@ -793,11 +802,6 @@ class TerminalDesk:
             print(live.board_text(st, self.engine))
         except Exception:
             print(paint("yellow", " live board unavailable, ledger only below"))
-        m = self.engine.money()
-        print(paint("green", " vault         $%s banked  cold $%s (%s sats)  "
-                             "%s interceptions"
-                    % (f"{m['vault_total_usd']:,.2f}", f"{m['cold_usd']:,.2f}",
-                       f"{m['cold_sats']:,}", m["interceptions"])))
         print(paint("bold", " actions        type the number, or the command"))
         for num, cmd, note, kind in self.MENU:
             print(paint("cyan", f"  {num:>2}") + paint(kind, f"  {cmd:<18}")
