@@ -39,6 +39,9 @@ KH_PID = "/tmp/kh_lane.pid"
 KH_TARGETS = "/tmp/kh_targets.txt"
 KH_HITS = "/tmp/kh_hits.txt"
 KH_REGISTRY = "/tmp/kh_livecoins.json"   # keyhunter.py registry: h160 -> [addr, value, ...]
+KH_POOL = "/tmp/kh_pool_state.json"      # poolsweep.py: continuous faucet-pool lane
+KH_POOL_PID = "/tmp/kh_pool_lane.pid"
+KH_LTC = "/tmp/kh_ltc_state.json"        # ltcpool.py: real-Litecoin candidate scan
 COLD_BTC = "19qQcAfv1noPghA7R8o983LrNMNHufoFx8"
 COLD_ETH = "0x0fb435137ca5f6047b674d65374e7d8889bf92e7"
 ETH_RPC = "https://ethereum-rpc.publicnode.com"
@@ -218,6 +221,33 @@ def lane_state():
     return out
 
 
+def pool_state():
+    """The pool lane's own state file, plus whether its wrapper pid lives.
+    Missing/corrupt reads as 'not running', never as a zero-something."""
+    st = None
+    try:
+        st = json.load(open(KH_POOL))
+    except (OSError, ValueError):
+        pass
+    if st is None:
+        return None
+    try:
+        pid = int(open(KH_POOL_PID).read().strip())
+        st["running"] = os.path.exists("/proc/%d" % pid)
+    except (ValueError, OSError):
+        st["running"] = False
+    return st
+
+
+def ltc_state():
+    """The LTC lane's state file, or None. No-API-answer batches are kept
+    visible: a no-answer pass must never print as a proven-zero pass."""
+    try:
+        return json.load(open(KH_LTC))
+    except (OSError, ValueError):
+        return None
+
+
 def cold_chain():
     """BOOKED MONEY: what the cold wallets actually hold, read live.
 
@@ -257,7 +287,8 @@ def frame(mode="real", target=None, sample=60):
     st = {"mode": mode, "feed": "none", "height": None, "fees": {}, "txs_seen": 0,
           "mempool_size": 0, "sigs_seen": 0, "reuse_buckets": 0, "worst_bucket": 0,
           "sats_at_risk": 0, "spot_usd": None, "sample": [],
-          "stale_age": None, "lane": lane_state()}
+          "stale_age": None, "lane": lane_state(),
+          "pool": pool_state(), "ltc": ltc_state()}
     if mode == "sim":                    # retired: no fabricated facts, ever
         st.update(feed="simulation-retired")
         return st
@@ -379,13 +410,53 @@ def frame_text(st, engine_board=None, indent="", no_banner=False):
         k = "yellow" if ln.get("stale") else "dim"
         out.append(paint(k, "   lane log last write %ss ago%s"
                          % (ln["log_age_s"], " - STALE" if ln.get("stale") else "")))
+    # ---- pool lane (poolsweep.py): continuous faucet-pool poll, real chain ----
+    pl = st.get("pool")
+    out.append(paint("bold", " pool lane (real)"))
+    if pl is None:
+        out.append(paint("yellow", "   no pool-lane state file yet"))
+    else:
+        if pl.get("running"):
+            out.append(paint("green", "   pool poll RUNNING - cycle %s, last %ss of file"
+                             % (pl.get("cycles", "?"), "?")))
+        else:
+            out.append(paint("yellow", "   pool poll not running"))
+        live_now = pl.get("live_now") or []
+        if live_now:
+            out.append(paint("green", "   LIVE pool coins: %s" % ", ".join(
+                "priv %s %s = %s sats" % (x.get("priv"), x.get("form", "?"),
+                                          f"{x.get('sats', 0):,}") for x in live_now)))
+        else:
+            out.append(paint("white", "   pool privs %s-%s probed: 0 live right now (honest read)"
+                             % (pl.get("from", "?"), pl.get("to", "?"))))
+        for sw in (pl.get("sweeps") or [])[-3:]:
+            k = "green" if sw.get("rc") == 0 else "yellow"
+            out.append(paint(k, "   sweep attempt priv %s %s rc=%s at %s"
+                             % (sw.get("priv"), sw.get("fork"), sw.get("rc"),
+                                sw.get("t"))))
+        if pl.get("status") == "broadcast":
+            out.append(paint("green", "   POOL SWEEP BROADCAST - awaiting chain confirmation"))
+    # ---- ltc lane (ltcpool.py): real Litecoin small-priv candidates ----
+    lt = st.get("ltc")
+    if lt is not None:
+        na = lt.get("no_answer_batches", 0)
+        msg = ("   ltc scan: %s of %s candidates checked, %s funded, %s litoshi"
+               % (f"{lt.get('checked', 0):,}", f"{lt.get('candidates', 0):,}",
+                  len(lt.get("funded") or []), f"{lt.get('funded_litoshi', 0):,}"))
+        out.append(paint("yellow" if na else "white",
+                         msg + (" (%s NO-ANSWER batches - not zero)" % na if na else "")))
+        for x in (lt.get("funded") or [])[-3:]:
+            out.append(paint("green", "   LTC-HIT priv %s %s = %s litoshi"
+                             % (x.get("priv"), x.get("addr", "?")[:12],
+                                f"{x.get('litoshi', 0):,}")))
     btc, eth = (st.get("cold") or (None, None))
     btc_s = f"{btc:,} sats" if btc is not None else "unread"
     eth_s = ("%.6f ETH" % (eth / 1e18)) if eth is not None else "unread"
-    booked = (btc or 0) + 0   # ETH priced in USD elsewhere; sats are the ledger
+    booked = (btc or 0) + 0   # sats are the ledger; USD prices REAL held coins at live spot
+    usd = ("  $" + f"{btc / 1e8 * spot:,.2f}") if (spot and btc) else ""
     bk = "green" if booked else "yellow"
-    out.append(paint(bk, " BOOKED MONEY   cold BTC %s   cold ETH %s"
-                     % (btc_s, eth_s))
+    out.append(paint(bk, " BOOKED MONEY   cold BTC %s   cold ETH %s%s"
+                     % (btc_s, eth_s, usd))
                + paint("dim", "   cold %s.. / %s.." % (COLD_BTC[:8], COLD_ETH[:8])))
     if not booked:
         out.append(paint("dim", "   nothing booked yet: 0 is the real, honest number"))
