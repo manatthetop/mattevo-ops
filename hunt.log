@@ -399,3 +399,30 @@ HUNT OVER
 2026-12-06T22:53:26Z {"event": "sniper-bank", "height": 978982, "block": "0000000000000000", "txids": 2561}
 2026-12-06T22:56:32Z {"event": "sniper-bank", "height": 978982, "p2pkh_sigs": 224}
 2026-12-06T22:56:34Z {"event": "sniper-bank", "height": 978981, "block": "0000000000000000", "txids": 3168}
+2026-12-06T23:00:38Z {"event": "sniper-bank", "height": 978981, "p2pkh_sigs": 646}
+2026-12-06T23:00:38Z {"event": "sniper-bank", "height": 978980, "block": "0000000000000000", "txids": 645}
+2026-12-06T23:01:31Z {"event": "sniper-bank", "height": 978980, "p2pkh_sigs": 98}
+2026-12-06T23:01:32Z {"event": "sniper-bank", "height": 978979, "block": "0000000000000000", "txids": 1603}
+2026-12-06T23:03:34Z {"event": "sniper-bank", "height": 978979, "p2pkh_sigs": 61}
+2026-12-06T23:03:35Z {"event": "sniper-bank", "height": 978978, "block": "0000000000000000", "txids": 2693}
+2026-12-06T23:06:44Z {"event": "sniper-bank", "height": 978978, "p2pkh_sigs": 634}
+2026-12-06T23:06:45Z {"event": "sniper-bank", "height": 978977, "block": "0000000000000000", "txids": 2744}
+2026-12-06T23:10:15Z {"event": "sniper-bank", "height": 978977, "p2pkh_sigs": 125}
+2026-12-06T23:10:16Z {"event": "sniper-bank", "height": 978976, "block": "0000000000000000", "txids": 1619}
+2026-12-06T23:12:18Z {"event": "sniper-bank", "height": 978976, "p2pkh_sigs": 1306}
+2026-12-06T23:12:19Z {"event": "sniper-bank", "height": 978975, "block": "0000000000000000", "txids": 1354}
+2026-12-06T23:14:46Z {"event": "sniper-bank", "height": 978975, "p2pkh_sigs": 1279}
+2026-12-06T23:14:47Z {"event": "sniper-bank", "height": 978974, "block": "0000000000000000", "txids": 1996}
+2026-12-06T23:17:10Z {"event": "sniper-bank", "height": 978974, "p2pkh_sigs": 633}
+2026-12-06T23:17:11Z {"event": "sniper-bank", "height": 978973, "block": "0000000000000000", "txids": 4067}
+2026-12-06T23:22:20Z {"event": "sniper-bank", "height": 978973, "p2pkh_sigs": 88}
+2026-12-06T23:22:21Z {"event": "sniper-bank", "height": 978972, "block": "0000000000000000", "txids": 3741}
+2026-12-06T23:26:42Z {"event": "sniper-bank", "height": 978972, "p2pkh_sigs": 126}
+2026-12-06T23:26:43Z {"event": "sniper-bank", "height": 978971, "block": "0000000000000000", "txids": 1874}
+2026-12-06T23:28:52Z {"event": "sniper-bank", "height": 978971, "p2pkh_sigs": 859}
+2026-12-06T23:28:53Z {"event": "sniper-bank", "height": 978970, "block": "0000000000000000", "txids": 1650}
+2026-12-06T23:30:59Z {"event": "sniper-bank", "height": 978970, "p2pkh_sigs": 121}
+2026-12-06T23:31:00Z {"event": "sniper-bank", "height": 978969, "block": "0000000000000000", "txids": 394}
+2026-12-06T23:31:29Z {"event": "sniper-bank", "height": 978969, "p2pkh_sigs": 125}
+2026-12-06T23:31:31Z {"event": "sniper-bank", "height": 978968, "block": "0000000000000000", "txids": 5493}
+2026-12-06T23:36:09Z {"event": "sniper-bank", "height": 979083, "block": "0000000000000000", "txids": 4310}

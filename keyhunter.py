@@ -59,6 +59,8 @@ ONION = ("mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion")
 COLD = "19qQcAfv1noPghA7R8o983LrNMNHufoFx8"
 COLD_ETH = "0x0fb435137ca5f6047b674d65374e7d8889bf92e7"
 ETH_RPC = "https://ethereum-rpc.publicnode.com"   # proven live by tx.py ethrealcheck
+POOL_CAP = 1000   # faucet-pool privs watched (poolsweep.py watches 1..500;
+                  # keyhunt watches deeper so a drain above 500 still hits)
 
 
 def _raw(url, timeout=40):
@@ -115,10 +117,12 @@ def pool(limit=10_000_000):
     forms do not matter (the C code probes both); this map is for matching
     harvested scripts back to (priv, form)."""
     known = {}
-    for p in range(1, min(limit, 400) + 1):          # small pool map exact
+    # Table probes BOTH forms for every priv; this map carries both so a
+    # compressed hit on a priv < 256 still matches (the old convention
+    # dropped it and the sweep lost a real coin).
+    for p in range(1, min(limit, POOL_CAP) + 1):
         known[hash160(pub_uncompressed(p)).hex()] = (p, False)
-        if p >= 256:
-            known[hash160(pub_compressed(p)).hex()] = (p, True)
+        known[hash160(pub_compressed(p)).hex()] = (p, True)
     return known
 
 
@@ -270,7 +274,7 @@ def _pool_h160s():
     canonical form everywhere in this file (the C engine parses hex lines
     and reports hits as hex)."""
     hs = set()
-    for p in range(1, 401):
+    for p in range(1, POOL_CAP + 1):
         hs.add(hash160(pub_uncompressed(p)).hex())
         if p >= 256:
             hs.add(hash160(pub_compressed(p)).hex())
@@ -298,7 +302,7 @@ def eth_known():
     of these same keys is hunted for free. The engine's selftest3 proves
     the keccak path against the EIP-155 known-answer address."""
     hs = {COLD_ETH.lower().removeprefix("0x")}
-    for p in range(1, 401):
+    for p in range(1, POOL_CAP + 1):
         try:
             hs.add(eth_address(p)[2:])
         except Exception:
@@ -839,7 +843,10 @@ def main():
         # is swept: run_scan kills the engine and returns True (exit 0 ->
         # the lane stops and a human books it). Plain list = finished
         # naturally; int = binary missing.
-        hits = run_scan(a.limit, on_hit=_live_cb(run_scan.last_start))
+        # _live_cb is a FACTORY (closure binds `since` per hit): call it.
+        # Writing the bare name here died with AttributeError the moment
+        # the scan started - the bug the 23:32Z lane crash caught live.
+        hits = run_scan(a.limit, on_hit=_live_cb(time.time()))
         if hits is True:
             return 0
         if isinstance(hits, int):
@@ -854,7 +861,7 @@ def main():
         if c is None:
             return 1
         build_targets(c, a.limit)
-        hits = run_scan(a.limit, on_hit=_live_cb(run_scan.last_start))
+        hits = run_scan(a.limit, on_hit=_live_cb(time.time()))
         if hits is True:
             return 0
         if isinstance(hits, int):

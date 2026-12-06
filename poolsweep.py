@@ -36,7 +36,7 @@ POOL_FROM = int(os.environ.get("POOL_FROM", "1"))
 # Default range privs 1..500 = 745 probes ~35 s per cycle: the contested
 # core of the pool, sized so we NEVER become another keyhunt-style API
 # abuser (the whole reason keyhunt reads over onion). Widen with POOL_TO.
-POOL_TO   = int(os.environ.get("POOL_TO", "500"))
+POOL_TO   = int(os.environ.get("POOL_TO", "500"))   # keyhunt watches deeper
 SLEEP     = float(os.environ.get("POOL_SLEEP", "90"))
 ETH_EVERY = int(os.environ.get("ETH_EVERY", "4"))     # eth every 4th cycle
 STATE     = "/tmp/kh_pool_state.json"
