@@ -191,6 +191,33 @@ CASH-OUT: real transactions, proven against the live chain (2026-12-04):
    keys only occasionally (0 of 50 window txs carried one, 2026-12-06
    scan). Waiting for one is the honest state; nothing is booked until
    the chain confirms.
+   CORRECTION (2026-12-06, later the same day): the faucet is DEAD, not
+   quiet. Its NEWEST tx is 86207bed... at block 969889, ~63 days old,
+   confirmed identically via the onion AND blockcypher - so watch mode
+   can never catch anything and 5 honest-zero window scans were the
+   floor, not bad luck. Any unspent keyable coin must sit DEEPER than
+   the latest-50/100 window, which is what `fund_fixture.py deep` now
+   walks. Paging itself is CLOSED on every host (all tested live):
+     - mempool.space AND blockstream `/api/address/A/txs/<txid>` 404
+       even with a correct FULL-length txid (the first 404 was my own
+       prefix-not-txid error; re-tested with a fetched real txid, still
+       404, clearnet and onion identical);
+     - blockcypher `/full?limit=100` caps at 100 of n_tx=199 and
+       silently IGNORES `before=` and `tx_start=` (page 2 byte-identical
+       to page 1, hasMore stuck True); the BARE addrs endpoint is worse:
+       no outputs at all;
+     - mempool.space ignores `limit=` and `confirmations=` for windowing
+       (always the same 50 rows to blk 846052).
+   The walk that WORKS uses only proven endpoints: a per-tx
+   `/api/address/A/txs/<txid>` 200 proves that tx is in the host's
+   window, 404 proves it is deeper. Binary-search the newest in-window
+   block below the deepest block seen (probe = a block's first txid via
+   block-height + txids), scan that page, then dive (d = oldest seen +1)
+   until a page bottoms <25 rows at genesis. Direct CLEARNET mempool.space
+   IS reachable from this box (the "clearnet dead" rule is only for
+   clearnet THROUGH tor exits), but it pages no better than the onion,
+   so the funder stays on the onion via `curl --socks5-hostname
+   127.0.0.1:9050` - plain curl cannot resolve .onion names at all.
 
 Network facts learned the hard way (2026-12-06):
   - CLEARNET through this box's tor exits is dead: all clearnet fetches
