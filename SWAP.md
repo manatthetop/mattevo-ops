@@ -203,6 +203,16 @@ Network facts learned the hard way (2026-12-06):
     (full vin.prevout + vout scripts - the address-carrying one).
     404s: `/api/v1/tx/`, `/api/v1/transactions/`, `/api/block-tip`,
     `/api/blocks-tip/1`, `/api/v1/block/.../transactions`.
+  - PAGE-CHURN REGIMES (measured 2026-12-06): during busy hours the
+    faucet writes >50 txs/20 min so its latest-50 page drops a coin in
+    minutes; but the SAME page was byte-static for 90+ minutes during a
+    quiet spell (same 50 txids newest-to-oldest across 90 s probes). A
+    survivor sweep only proves "unspent" while the page churns; in a
+    static spell it must fall back to the onion block-scan. In BOTH
+    regimes the faucet paid ZERO of our known keys across 4+ full
+    window scans - the payments exist in bursts (older history holds
+    63980/38080/37980/60000-sat coins to our keys) but a quiet window
+    holds none, and no amount of polling a quiet faucet invents a coin.
   - THE FRESH-TX 404 (cost a whole funder design): mempool.space onion
     `/api/tx/<txid>` answers for confirmed txs at LEAST ~20 minutes old
     but 404s on very fresh ones (measured 2026-12-06: a tx confirmed 12.5
