@@ -18,7 +18,8 @@ What `do` brings up, idempotently (safe to run twice; never stacks duplicates):
   5. sniper b) k-reuse  - long-horizon confirmed-block scan for the prize: a
                          verified recovered private key (crypto.recover_priv),
                          which is the whole victim wallet.
-  6. funder            - fund_fixture.py watch_keyable: catches a faucet payment
+  6. funder            - fund_fixture.py deep backscan (faucet verified dead
+                         2026-12-06: a live watch has nothing to catch)
                          to our Satoshi-test key pool, verifies UNSPENT against
                          the chain before spending, broadcasts DIRECT over tor
                          (never through the swap lane), then the fixture is real

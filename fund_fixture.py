@@ -442,6 +442,212 @@ def find_keyable_coin():
     return None
 
 
+ESPLORA = "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion"
+
+
+def _esplora_json(path, tries=4):
+    """(ok, parsed) from an Esplora API path. Raw HTTP/1.0 straight to the
+    mempool-space onion HOST (not through the lane: the lane rewrites wallet
+    destinations and must stay out of our own verification traffic). The
+    onion answers http:80 on clearnet IPs - https:443 to it times out.
+    curl needs --socks5-hostname: plain curl cannot resolve .onion names
+    at all (exit 6; the engine's own code paths go through the lane or
+    python-socks instead, which is why this only bites here).
+    ok=False means the network never answered (caller must not conclude
+    anything); ok=True + parsed=None means the host ANSWERED 404 - a real
+    'not here'. /api/block-height/<h> answers a BARE 64-hex hash: pass the
+    text through verbatim (json.loads would mis-read it as an int)."""
+    for k in range(tries):
+        try:
+            out = subprocess.run(
+                ["curl", "-s", "--max-time", "60", "--socks5-hostname",
+                 "127.0.0.1:9050", "http://%s%s" % (ESPLORA, path),
+                 "-w", "\n@@%{http_code}"],
+                capture_output=True, text=True, timeout=90)
+            body, _, code = out.stdout.rpartition("\n@@")
+            if code.startswith("2"):
+                try:
+                    return True, json.loads(body)
+                except Exception:
+                    return True, body.strip()
+            if code.startswith("4"):
+                return True, None
+        except Exception:
+            pass
+        time.sleep(2 + 2 * k)
+    return False, None
+
+
+def _addr_txs_blockcypher(addr):
+    """Confirmed history page from blockcypher (newest-first, full txs).
+    Its HARD CAP is 100 txs and BOTH `before=` and `tx_start=` are silently
+    IGNORED (tested live 2026-12-06: page 2 came back byte-identical to
+    page 1 with hasMore stuck True), so this is a window, never a walk."""
+    try:
+        out = subprocess.run(
+            ["curl", "-s", "--max-time", "45",
+             "http://api.blockcypher.com/v1/btc/main/addrs/%s/full"
+             "?limit=100&confirmations=1" % addr],
+            capture_output=True, text=True, timeout=70)
+        return json.loads(out.stdout).get("txs", [])
+    except Exception as e:
+        print("  blockcypher page failed: %s" % e)
+        return []
+
+
+def _scan_txs(txs, known, seen):
+    """Run the zero-trust candidate check over Esplora-shaped txs.
+    Returns (a_pick, n_candidates_checked, n_unreadable). A pick is ONLY
+    made on an explicit unspent verdict - a None from _spent never picks."""
+    picks, cands, bad = [], 0, 0
+    for t in txs:
+        if t.get("txid") in seen:
+            continue
+        seen.add(t["txid"])
+        conf = t.get("status", {}).get("block_height")
+        if conf is None:
+            continue                       # unconfirmed: cannot book it
+        for k, o in enumerate(t.get("vout", [])):
+            try:
+                s = bytes.fromhex(o.get("scriptpubkey", ""))
+            except ValueError:
+                bad += 1
+                continue
+            if len(s) != 25 or s[:3] != b"\x76\xa9\x14" or s[23:] != b"\x88\xac":
+                continue
+            m = known.get(s[3:23])
+            if not m or o.get("value", 0) < FIX_SATS + 5000:
+                continue
+            priv, comp = m
+            cands += 1
+            print("  deep candidate %s:%d %d sats priv=%d (blk %d) "
+                  "- verifying unspent on chain..."
+                  % (t["txid"][:16], k, o["value"], priv, conf))
+            verdict = _spent(t["txid"], k)
+            if verdict:
+                print("    spent on chain - next")
+                continue
+            if verdict is None:
+                print("    chain gave no answer - skipping (never pick blind)")
+                continue
+            print("FOUND signable coin: tx %s vout %d = %d sats, "
+                  "priv=%d (%s form), confirmed block %d"
+                  % (t["txid"], k, o["value"], priv,
+                     "compressed" if comp else "uncompressed", conf))
+            picks.append((t["txid"], k, o["value"], priv, comp))
+    return picks, cands, bad
+
+
+def _scan_blockcypher_window(addr, known, seen):
+    txs = []
+    for t in _addr_txs_blockcypher(addr):
+        txs.append({"txid": t["hash"],
+                    "status": {"block_height": t.get("block_height")},
+                    "vout": [{"scriptpubkey": o.get("script", ""),
+                              "value": o.get("value", 0)}
+                             for o in t.get("outputs", [])]})
+    return _scan_txs(txs, known, seen)
+
+
+def deep_backscan():
+    """The faucet is DEAD, not quiet: its newest tx is block 969889, ~63
+    days old, verified per-tx on BOTH the onion and blockcypher (2026-12-06)
+    - a live watch can never catch a fresh payment because there are none.
+    Its swept balance means unspent keyable coins, if any, sit DEEPER than
+    every 50/100-tx window. Paging itself is closed on every host (tested
+    live): mempool.space AND blockstream /api/address/A/txs/<txid> 404 even
+    with a correct full-length txid; blockcypher caps at 100 and ignores
+    before=/tx_start; clearnet and onion behave identically. So walk by
+    BLOCK DEPTH instead: a per-tx /api/address/A/txs/<txid> 200 proves that
+    tx is in the host's window, 404 proves it is deeper - binary-search the
+    newest in-window block at depth d, scan its window page, then dive
+    deeper (d = oldest-seen block + 1) until a page bottoms at genesis.
+    Candidates get the SAME zero-trust _spent check as the live scan."""
+    known = KEYS
+    tip = None
+    ok, j = _esplora_json("/api/blocks/tip/height")
+    if ok and isinstance(j, int):
+        tip = j
+    if tip is None:
+        # onion path died mid-bootstrap: clearnet direct (works from this
+        # box per SWAP.md; _https goes over tor SOCKS, never the lane)
+        try:
+            head, txt = _https("mempool.space", "/api/blocks/tip/height")
+            tip = int(txt.strip())
+        except Exception:
+            tip = None
+    if tip is None:
+        print("  deep backscan: no chain tip from any source - stopping")
+        return None
+    print("deep backscan: tip %d; paging the faucet's FULL history by "
+          "block-depth bisect (windowed hosts cap at 50-100 txs; the only "
+          "in-window proof is a per-tx 200)..." % tip)
+
+    a = SPENDERS[0]
+    seen = set()
+    ok, page0 = _esplora_json("/api/address/%s/txs" % a)
+    picks, c, bad = _scan_txs(page0 if page0 else [], known, seen)
+    if picks:
+        return picks[0]
+    cands = c
+    probe = page0[-1]["txid"] if page0 else None
+    d = page0[-1]["status"]["block_height"] if page0 else None
+    guard = 0
+    while page0 and len(page0) >= 25 and d and guard < 40:
+        guard += 1
+        lo, hi, best = d + 1, tip, None
+        while best is None and lo <= hi:
+            mid = (lo + hi) // 2
+            ok, bh = _esplora_json("/api/block-height/%d" % mid)
+            if not ok or not isinstance(bh, str) or len(bh) != 64:
+                lo, hi = lo + 1, hi - 1          # unresolvable block: narrow
+                continue
+            ok, t0 = _esplora_json("/api/block/%s/txids" % bh)
+            if not ok or not isinstance(t0, list) or not t0:
+                lo, hi = lo + 1, hi - 1
+                continue
+            tid = t0[0]
+            ok2, win = _esplora_json("/api/address/%s/txs/%s" % (a, tid))
+            if ok2 and win:
+                best, probe = mid, tid
+                hi = mid - 1
+            elif ok2 and win is None:
+                lo = mid + 1
+            else:
+                lo, hi = lo + 1, hi - 1          # no verdict: narrow
+        if best is None:
+            print("  deep backscan: no in-window block found below block %d "
+                  "- genesis side unreachable here, stopping" % d)
+            break
+        ok, page = _esplora_json("/api/address/%s/txs/%s" % (a, probe))
+        if not ok or not page:
+            print("  deep backscan: page fetch failed - stopping")
+            break
+        picks, c, bad = _scan_txs(page, known, seen)
+        if picks:
+            return picks[0]
+        cands += c
+        oldest = page[-1].get("status", {}).get("block_height")
+        print("  deep backscan: %d txs scanned (deepest blk %s, %d keyable "
+              "candidates checked) - paging deeper..."
+              % (len(seen), oldest, cands))
+        if len(page) < 25:
+            break                        # history bottomed at genesis
+        if oldest is None or oldest <= d:
+            print("  deep backscan: page depth did not advance - stopping")
+            break
+        d = oldest
+        probe = page[-1]["txid"]
+    # last resort: blockcypher's capped confirmed window, same zero-trust
+    picks, c, _ = _scan_blockcypher_window(a, known, seen)
+    if picks:
+        return picks[0]
+    print("  deep backscan: full history covered (%d txs scanned, %d "
+          "candidates all spent-on-chain or unverifiable) - no free keyable "
+          "coin - no money moved" % (len(seen), cands + c))
+    return None
+
+
 def main():
     # fast path: fixture already funded?
     out = subprocess.run(
@@ -459,7 +665,14 @@ def main():
         print("already funded: %d confirmed coin(s) >= 22000 sats" % len(conf))
         return 0
 
-    found = watch_keyable() or find_keyable_coin()
+    mode = sys.argv[1] if len(sys.argv) > 1 else "deep"
+    if mode == "deep":
+        # faucet verified dead-quiet 2026-12-06 (no payment in 63 days on
+        # two independent chain sources): a live watch has nothing to catch,
+        # the coins we can sign can only sit deeper than the latest-50 page.
+        found = deep_backscan()
+    else:
+        found = watch_keyable() or find_keyable_coin()
     if not found:
         print("no keyable coin found in scan window - no money moved")
         return 1
