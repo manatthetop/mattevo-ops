@@ -340,7 +340,13 @@ def build_targets(cands, limit):
     return hs
 
 
-def run_scan(limit):
+def run_scan(limit, on_hit=None):
+    """Scan privs 1..limit. If on_hit is given, the engine's HITS file is
+    drained WHILE the scan runs and on_hit(new_line) is called per hit;
+    when on_hit returns True (money swept) the engine is killed and we
+    return early - a contested pool coin sniped mid-scan is caught and
+    swept inside seconds of landing, not after the remaining ~10 minutes.
+    Returns the list of new hit lines (empty = zero)."""
     if not os.path.exists(KEYHUNT):
         print("keyhunt binary missing - build:\n  gcc -O2 -o %s %s "
               "-lsecp256k1 -lcrypto" % (KEYHUNT,
@@ -350,9 +356,34 @@ def run_scan(limit):
     before = os.path.getsize(HITS)
     t0 = time.time()
     run_scan.last_start = t0     # sweep_key uses this to classify coin age
-    r = subprocess.run([KEYHUNT, "1", str(limit), TARGETS, HITS])
-    print("scan: %d keys in %.0fs (exit %d)" % (limit, time.time() - t0,
-                                                r.returncode))
+    if on_hit is None:
+        r = subprocess.run([KEYHUNT, "1", str(limit), TARGETS, HITS])
+        rc = r.returncode
+    else:
+        p = subprocess.Popen([KEYHUNT, "1", str(limit), TARGETS, HITS])
+        done = False
+        with open(HITS) as fh:
+            fh.seek(before)
+            while p.poll() is None:
+                time.sleep(2.0)
+                for line in fh:
+                    line = line.strip()
+                    if line and on_hit(line):
+                        done = True
+                        break
+                if done:
+                    break
+        if done:
+            p.terminate()
+        try:
+            p.wait(timeout=10)
+        except Exception:
+            p.kill()
+            p.wait()
+        rc = 0 if done else p.returncode
+    print("scan: %d keys in %.0fs (exit %s)" % (limit, time.time() - t0, rc))
+    if done:
+        return True          # money swept mid-scan; engine killed early
     with open(HITS) as f:
         f.seek(before)
         new = [l.strip() for l in f if l.strip()]
@@ -697,30 +728,50 @@ def main():
         except Exception:
             return {}
 
+    def _live_cb(since):
+        """on_hit callback: handle one hit right where it lands. The
+        registry is re-read per hit (cheap): the build_targets update from
+        the harvest that precedes this scan must be visible, and a mid-run
+        update is a bonus. sweep_key re-verifies against the live UTXO
+        set anyway; the registry only names the coin to sweep first."""
+        def cb(line):
+            return _handle_hits([line], _live_registry(), since) == 0
+        return cb
+
     if a.mode == "rescan":
         # No harvest: scan now against the registry the last harvest left
         # + known/pool. The lane uses this FIRST so money that arrived
         # since the last scan is hunted inside minutes, not one harvest
         # later.
         build_targets([], a.limit)
-        hits = run_scan(a.limit)
+        # on_hit drains hits mid-scan and returns True the instant money
+        # is swept: run_scan kills the engine and returns True (exit 0 ->
+        # the lane stops and a human books it). Plain list = finished
+        # naturally; int = binary missing.
+        hits = run_scan(a.limit, on_hit=_live_cb(run_scan.last_start))
+        if hits is True:
+            return 0
+        if isinstance(hits, int):
+            return hits
         if not hits:
             print("rescan: NO key in 1..%d matches the registry+pool "
                   "table - zero" % a.limit)
             return 1
-        print("HITS:", hits)
         return _handle_hits(hits, _live_registry(), run_scan.last_start)
     if a.mode == "scan":
         c = harvest(a.blocks, a.txs)
         if c is None:
             return 1
         build_targets(c, a.limit)
-        hits = run_scan(a.limit)
+        hits = run_scan(a.limit, on_hit=_live_cb(run_scan.last_start))
+        if hits is True:
+            return 0
+        if isinstance(hits, int):
+            return hits
         if not hits:
             print("scan complete: NO key in 1..%d matches any live "
                   "recent-block address - zero" % a.limit)
             return 1
-        print("HITS:", hits)
         return _handle_hits(hits, _live_registry(), run_scan.last_start)
     if a.mode == "verify":
         _, u = verify_key(a.priv, a.form == "c")
