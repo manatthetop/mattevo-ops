@@ -31,6 +31,25 @@ try:
     import heist as HS
 except Exception:
     HEIST_OK = False
+if str(ROOT) not in sys.path:
+    # `python3 -I mattevo.py` prepends the SCRIPT dir to sys.path, but -I
+    # also adds the CURRENT directory; when the repo dir is already on the
+    # path that way, '' (needed by import heist/crypto) can be absent and
+    # the optional imports above silently fail - a bare `status` then died
+    # with NameError: HS. Make it unconditional.
+    sys.path.insert(0, str(ROOT))
+    if not HEIST_OK:
+        try:
+            import heist as HS
+            HEIST_OK = True
+        except Exception:
+            pass
+    if not CRYPTO_OK:
+        try:
+            import crypto as CR
+            CRYPTO_OK = True
+        except Exception:
+            pass
 
 CLOAK = os.environ.get("MATT_CLOAK", "") == "1"
 
