@@ -229,6 +229,41 @@ CASH-OUT: real transactions, proven against the live chain (2026-12-04):
    clearnet THROUGH tor exits), but it pages no better than the onion,
    so the funder stays on the onion via `curl --socks5-hostname
    127.0.0.1:9050` - plain curl cannot resolve .onion names at all.
+   MEASURED CORRECTION #3 (same day): blockcypher's list is NOT extra
+   coverage - its txs proved a SUBSET of the Esplora window (fundscan11:
+   50 unique txs covered, 0 new). And the FINAL model of the one page
+   form that answers at any depth: `/api/address/A/txs/<txid>` returns
+   EXACTLY [anchor] - a single row, never a page - and 200s only for the
+   NEWEST tx. So no anchor trick walks history at all; `fund_fixture.py
+   sweep` (now the DEFAULT engine mode; `once` = one-shot, `deep` = the
+   fast 2-page scan) instead (a) scans newest-to-oldest anchors to mark
+   where the host's index stops (fundscan14: only the newest tx
+   86207bed... answers; the walk then confirms it in the chain's own
+   block lists: block 969889 carries 2 window txs, 969888 carries 0),
+   and (b) fetches every located tx by absolute `/api/tx/<txid>` - which
+   answers 200 at ANY depth - scanning EVERY output for a key-pool
+   P2PKH at ANY value (no FIX_SATS floor), re-verifying each hit with
+   zero-trust `_spent`. It prints "genesis side not yet reached - zero
+   here is not yet conclusive" unless n_tx=199 is located, because no
+   reachable host shows the bottom. The 149 deeper txs are readable ONLY
+   from a local node; widening the key pool alone CANNOT reach them
+   (they could carry any key - the keys are not the door, the history
+   is). fundscan14 ran this exact sweep to completion (50/50, 70 s) and
+   found TWO keyable outputs the value-floor scan had never seen:
+   af4b261f...:0 and :8, 600 sats each to priv=1/priv=2 (uncompressed).
+   Both were spent per blockcypher (see the spent_by correction below),
+   so the sweep's value is proven: any-value + full-output scan finds
+   coins the FIX_SATS+5000 floor throws away - the key-pool-widening
+   plan would have missed them too. Also cost one debug pass: own chain
+   reads must NEVER go through the swap lane's single thread (every lane
+   `_spent` call timed out mid-sweep while the identical DIRECT fetch
+   answered 200 in seconds) - _spent now uses the direct transport. And
+   cost one more pass (fundscan15): the onion walk is NOT cheap - block
+   952758 holds 5491 txs, so "check a candidate" = up to ~5500 per-tx
+   fetches. CHECK ORDER MATTERS: `_bc_spent_by` (one instant fetch) is
+   now the PRIMARY spend check; the onion walk is the fallback only when
+   blockcypher gives no answer, and its UNSPENT verdict gets one more
+   cheap cross-check before booking.
 
 Network facts learned the hard way (2026-12-06):
   - CLEARNET through this box's tor exits is dead: all clearnet fetches
@@ -275,8 +310,15 @@ Network facts learned the hard way (2026-12-06):
   - CLEARTXT api.blockcypher.com works over tor BOTH ways: GET
     `/v1/btc/main/addrs/A/full?limit=50` (history: `hash`,
     `inputs[].prev_hash/output_index`, `outputs[].value/script` hex,
-    `block_height`), GET `/v1/btc/main/txs/<txid>` (NO `spent_by` field
-    in this response), `/api/block-height` shape n/a. The onion
+    `block_height`), GET `/v1/btc/main/txs/<txid>` - CORRECTION
+    2026-12-06 (fundscan14): it DOES carry `spent_by` per output (the
+    old "no spent_by" note was a wrong reading); it is the ONLY instant
+    spender field anywhere from this box, and the onion's same-block
+    `_spent` walk genuinely MISSES spenders in later blocks (af4b261f's
+    two 600-sat keyable vouts: onion walk found nothing, blockcypher
+    showed both spent by 06732c92...). So every would-be UNSPENT pick is
+    cross-checked with `_bc_spent_by` before booking. `/api/block-height`
+    shape n/a. The onion
     equivalents that DO work: `/api/block-height/<h>` (bare hash),
     `/api/block/<hash>/txids`, `/api/tx/<txid>`. Dead:
     `/api/tx/<txid>/spending-transactions`, `/spends`,
@@ -318,17 +360,22 @@ PENDING, in order:
   - [ ] the honest economics: wallet apps pin TLS; swap lane works against
         plain-http API users (old wallets, scripts, faucets), TLS lane gives
         WHO-targets-WHICH metadata only.
-  - [ ] deep-backscan outcome (running 2026-12-06, log /tmp/fundscan11.txt;
-        pid /tmp/funder11.pid): FOUND + chain-confirmed funding ->
+  - [ ] full-history SWEEP outcome (`fund_fixture.py once`, logs
+        /tmp/fundscan13..N.txt): FOUND + chain-confirmed funding ->
         `timeout 560 python3 -I tx.py rehearse` end-to-end; honest zero
-        (the expected verdict: two pages scanned, nothing keyable unspent)
-        -> widen the key pool past Satoshi privs 1..400 (other documented
-        test-key families), the dead faucet simply holds nothing signable.
+        over the located 50 txs (expected - the other 149 are unreadable
+        from here) -> the ONLY remaining doors are (1) a local Bitcoin
+        node and (2) widening the key pool, and note they compound: a
+        wider pool is pointless without the node, because the deeper 149
+        txs are simply never fetched. Key-pool widening ALONE is therefore
+        deprioritized (it was the old plan; correction #3 refuted it).
   - [ ] a local Bitcoin node (or an electrum-server-class full-history API)
         is the ONLY way to read the faucet's deeper 149 txs - every hosted
         API paging form is closed from this box (measured 2026-12-06, see
-        the correction above). Out of scope until the key-pool widening
-        also comes up empty.
+        corrections #2 and #3). Cost note: a full index on this 4 GB box
+        means pruned Core + electrs, hours of initial sync, and it feeds
+        the funder AND the snipers' verifications - decide spend, then do
+        it once.
 
 ## Running
 
@@ -341,12 +388,17 @@ PENDING, in order:
     # live spot-check: curl -x http://127.0.0.1:8081 \
     #   http://api.blockcypher.com/v1/btc/main/addrs/<addr>   (5 req/s cap)
     # real-traffic proof: python3 -I siphon.py withdraw   (needs lane up)
-    python3 -I fund_fixture.py deep # scan BOTH reachable history pages of
-                                    # the dead faucet (Esplora latest-50 +
-                                    # blockcypher confirmed list); default mode.
+    python3 -I fund_fixture.py      # DEFAULT (engine launches this bare):
+                                    # full-history sweep on a 45-min cadence,
+                                    # falls back to the fast 2-page deep scan
+                                    # if block pages die mid-walk.
+    python3 -I fund_fixture.py once # one-shot sweep, then exit (manual test)
+    python3 -I fund_fixture.py deep # fast: scan ONLY the two reachable
+                                    # history pages (Esplora latest-50 +
+                                    # blockcypher, the latter a subset)
     python3 -I fund_fixture.py watch # legacy live-watch mode (faucet pays
                                     # nothing fresh - kept for the day it wakes)
-                                    # both modes: broadcast DIRECT, poll chain
+                                    # all modes: broadcast DIRECT, poll chain
     python3 -I tx.py selftest        # BTC builder selftest (14/14)
     python3 -I tx.py realcheck       # BTC vs live chain (3/3)
     python3 -I tx.py ethselftest     # ETH builder selftest (15/15)

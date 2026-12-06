@@ -70,3 +70,11 @@ HUNT OVER
 2026-12-06T16:45:38Z {"event": "circuit", "circuit": "nym2ec96e1273", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 979033}
 2026-12-06T16:46:19Z {"event": "pass", "circuit": "nym2ec96e1273", "sampled": 0, "p2pkh_sigs": 0, "reuse_buckets": 0}
 2026-12-06T16:46:24Z {"event": "address-watch", "circuit": "nym2ec96e1273", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+2026-12-06T18:49:25Z {"event": "circuit", "circuit": "nymac9640c21e", "onion": "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion", "tip": 979045}
+2026-12-06T18:51:35Z {"event": "pass", "circuit": "nymac9640c21e", "sampled": 0, "p2pkh_sigs": 0, "reuse_buckets": 0}
+2026-12-06T18:51:40Z {"event": "address-watch", "circuit": "nymac9640c21e", "targets": 2, "fresh_txs": 0, "sigs_banked": 0}
+2026-12-06T18:55:51Z {"event": "sniper-bank", "height": 979045, "block": "0000000000000000", "txids": 4042}
+2026-12-06T19:00:32Z {"event": "sniper-bank", "height": 979045, "p2pkh_sigs": 1078}
+2026-12-06T19:00:33Z {"event": "sniper-bank", "height": 979044, "block": "0000000000000000", "txids": 2465}
+2026-12-06T19:03:11Z {"event": "sniper-bank", "height": 979044, "p2pkh_sigs": 307}
+2026-12-06T19:03:12Z {"event": "sniper-bank", "height": 979043, "block": "0000000000000000", "txids": 3826}

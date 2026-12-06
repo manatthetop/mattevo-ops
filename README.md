@@ -89,7 +89,7 @@ the money lanes above are what actually intercept today.
 | `siphon.py` | the swap lane: tor-exit HTTP/CONNECT proxy, selftest/realnet/withdraw proofs |
 | `watcher.py` | k-reuse hunt on the mempool onion (`--proxy` routes through the lane) |
 | `sniper.py` | clearnet block scan: legacy-mover leads + k-reuse key recovery |
-| `fund_fixture.py` | faucet watcher that funds the rehearse fixture with real sats |
+| `fund_fixture.py` | full-history sweep that funds the rehearse fixture with real sats (modes: default sweep / `once` / `deep` / `watch`) |
 | `tx.py` | real BTC/ETH tx builder + the no-simulation proofs (`realcheck`, `ethrealcheck`, `rehearse`) |
 | `crypto.py` | pure-stdlib secp256k1 (sign, recover, priv/address derivation) |
 | `heist.py` | intercept/confirm/vault/bank objects - nothing books except by chain |

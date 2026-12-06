@@ -21,7 +21,9 @@ No simulation: every judgement below comes from a live public host.
 import sys
 import json
 import time
+import socket
 import subprocess
+import hashlib
 
 sys.path.insert(0, "/home/kaliuser/mattevo-ops")
 from tx import (Tx, script_for_priv, b58check, varint,   # noqa: E402
@@ -299,34 +301,34 @@ def _spent(txid, vout):
     404s on the onion - the old _utxo_state treated that as 'spent' and
     rejected every coin; /api/tx/<txid>/spends 404s too;
     /api/block-height/<h> answers a BARE 64-hex hash which json.loads
-    mis-parses as an int (keep it as text)."""
-    ONION = ("http://mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2"
-             "r6ad.onion")
+    mis-parses as an int (keep it as text).
+
+    SPENDER-AHEAD COST, MEASURED LIVE 2026-12-06 (fundscan14): the parent's
+    own block is NOT the whole answer. af4b261f... (faucet window, block
+    952758) pays priv-1 and priv-2 600 sats each; the 5491-tx same-block
+    scan found no spender, yet blockcypher's per-tx page
+    (/v1/btc/main/txs/<full txid>, instant through the lane) shows BOTH
+    vouts spent by 06732c92..., and block_index 200 says the parent was
+    EARLY in its block - a later block almost certainly carries the
+    spender, which this walk cannot see. So a False here can mean
+    "unspent", "spent later", or "spent in this block by a tx whose page
+    404'd"; only True is a solid answer. Consequence downstream: a coin
+    picked on False may die at broadcast (mempool.space rejects the
+    double-spend) - a wasted broadcast, never fabricated money, because
+    the fixture poll only books money the chain confirms."""
 
     def _get(path, tries=4):
         """Returns (ok, parsed). ok=False means the network never gave a
         usable answer; ok=True with parsed=None means the host ANSWERED
-        and the answer is 'this tx is not here' (404/empty)."""
+        and the answer is 'this tx is not here' (404/empty).
+        DIRECT over tor (same transport as _esplora_json), NOT the swap
+        lane: own-reads rule, and the lane's single thread starves under a
+        per-block walk (fundscan14: every lane _spent call here timed out
+        while the identical direct fetch answered 200 in seconds)."""
         for _ in range(tries):
-            try:
-                out = subprocess.run(
-                    ["curl", "-s", "--max-time", "60", "--proxy",
-                     "http://127.0.0.1:8081",
-                     "-w", "\n@@%{http_code}", ONION + path],
-                    capture_output=True, text=True, timeout=90)
-                head, mark, code = out.stdout.rpartition("\n@@")
-                if code.startswith("2"):
-                    try:
-                        return True, json.loads(head)
-                    except Exception:
-                        # /api/block-height/<h> answers a BARE 64-hex
-                        # hash, which json.loads reads as an int and
-                        # then chokes on: hand back the text verbatim.
-                        return True, head.strip()
-                if code.startswith("4"):
-                    return True, None    # definitive negative
-            except Exception:
-                pass
+            ok, parsed = _esplora_json(path, tries=1)
+            if ok:
+                return True, parsed
             time.sleep(2)
         return False, None               # network died; caller must not pick
 
@@ -549,6 +551,253 @@ def _scan_blockcypher_window(addr, known, seen):
     return _scan_txs(txs, known, seen)
 
 
+def _full_history_txids():
+    """Locate EVERY tx of the faucet by absolute coordinates, using only
+    facts measured 2026-12-06:
+      - blockcypher balance: n_tx=199 total, balance 0 (fully swept);
+      - the latest-50 Esplora window already reaches the faucet's NEWEST
+        tx (blk 969889) - the faucet is dead, so the window's height span
+        [oldest-window .. newest-ever] contains the address's entire
+        confirmed history: 50 txs are in it, the other 149 are BELOW its
+        bottom edge (deeper, unpageable on any API - SWAP.md correction 2).
+    MEASURED 2026-12-06 (cost two sweep passes): the address-scoped per-tx
+    page answers 200 ONLY for the address's NEWEST tx, and its body is
+    EXACTLY [anchor] - never a page - so no anchor-paging trick exists and
+    the boundary of what the host indexes is found by a plain newest-to-
+    oldest scan, one cheap probe per window tx, stopping at the first 404.
+    Then a bounded confirmation walk DOWN from that boundary with absolute
+    block pages (/api/block-height/<h> -> /api/block/<hash>/txids, which
+    exist at any depth) intersected with the window set, to show the host
+    really dropped those txs rather than us missing a page. Returns
+    (located txids, `bottomed`); the genesis side was never seen from this
+    box, so the zero is printed as "not yet conclusive" unless n_tx=199 is
+    reached. None = the network gave no usable answer at all."""
+    ok, page = _esplora_json("/api/address/%s/txs" % SPENDERS[0])
+    txs = page or []
+    rows = [t for t in txs if t.get("status", {}).get("block_height")]
+    if not rows:
+        return None
+    rows.sort(key=lambda t: -t["status"]["block_height"])
+    window = {t["txid"]: t["status"]["block_height"] for t in rows}
+    hs = sorted(window.values())
+    gaps = [b - a for a, b in zip(hs, hs[1:])]
+    import statistics
+    med = statistics.median(gaps) if gaps else 0
+    print("  full history: window spans %d..%d, median inter-tx gap %d "
+          "blocks, max %d; the other %d txs sit below %d - walking down "
+          "with absolute pages only"
+          % (hs[0], hs[-1], med, max(gaps) if gaps else 0,
+             199 - len(window), hs[0]))
+
+    def anchor_page(tid):
+        ok, j = _esplora_json("/api/address/%s/txs/%s" % (SPENDERS[0], tid))
+        return j if ok and isinstance(j, list) and j else None
+
+    # locate the OLDEST in-span anchor: newest is page0[0] (known); bisect
+    # MEASURED 2026-12-06 (cost two sweep passes to learn): the
+    # address-scoped per-tx page returns EXACTLY ONE row - the anchor tx
+    # itself, at any depth (the newest txid 200s, everything older 404s,
+    # and a 200's body is [anchor], never a page). So no anchor-page
+    # trick exists here: the anchor walk is a plain downward scan, one
+    # cheap probe per window tx, newest to oldest; the FIRST 404 means
+    # everything older left the host's index, so oldest = the last tx
+    # that still answered, and the genesis side was NOT seen.
+    oldest = rows[0]["txid"]
+    for r in rows[1:]:
+        if anchor_page(r["txid"]) is None:
+            break
+        oldest = r["txid"]
+    origin = 50
+    bottomed = False                     # no host here shows the bottom
+    print("  full history: last indexable tx %s (block %d); txs older than "
+          "it left every reachable host's index (genesis side unseen)"
+          % (oldest[:16], window[oldest]))
+
+    # confirm the boundary in the ONE way this API can answer: walk DOWN
+    # from the last indexable tx's block with absolute block pages (which
+    # exist at any depth) and show that the window txids below it are
+    # nowhere in the chain's own block lists - i.e. the host really did
+    # drop them, we did not miss a page.
+    # the sweep always has at least the window to read: it exists, period.
+    found = set(window)
+    d = window[oldest]
+    miss = 0
+    for _ in range(30):
+        ok, bh = _esplora_json("/api/block-height/%d" % d)
+        if not ok or not isinstance(bh, str) or len(bh) != 64:
+            miss += 1
+            d -= 1
+            continue
+        ok, raw = _esplora_json("/api/block/%s/txids" % bh)
+        if not ok or not isinstance(raw, list) or not raw:
+            miss += 1
+            d -= 1
+            continue
+        hit = [t for t in raw if t in window]
+        found.update(hit)
+        print("    block %d: %d window tx(s) in the chain's own list%s"
+              % (d, len(hit), "" if hit else " (walk stops: nothing below "
+                 "is indexable here)"))
+        if not hit:
+            break
+        if len(found) >= 199:
+            print("    n_tx=199 reached - history COMPLETE")
+            bottomed = True
+            break
+        d -= 1
+    print("  full history: %d txid(s) located, genesis side %s (%d page(s) "
+          "died mid-walk)" % (len(found), "seen" if bottomed else
+                              "not reached", miss))
+    return (sorted(found), bottomed) if found else None
+
+
+def _bc_spent_by(txid, vout):
+    """Cross-check a would-be UNSPENT pick against the SECOND chain source:
+    blockcypher's per-tx page carries `spent_by` per output and answers
+    instantly for confirmed txs at any depth (fundscan14 proof: the onion's
+    same-block walk called af4b261f:0 and :8 UNSPENT while blockcypher
+    showed both spent by 06732c92...). DIRECT, never through the swap lane
+    (the lane must stay out of our own verification traffic; it is also
+    single-threaded, which is what starved _spent's 60 s tries during the
+    50-tx sweep and turned every verdict into no-chain-answer). The lane's
+    /etc/hosts pin points api.blockcypher.com at 127.0.0.1 while the engine
+    is up, so the pin is bypassed with --resolve to a freshly resolved IP
+    (a hardcoded address rots: this one was current on 2026-12-06, but the
+    real fix is resolve-then-pin-at-call-time, which is what this does).
+    Returns the spender txid (spent), "" (the host answered and shows no
+    spender), or None (no answer - caller keeps the other source's verdict)."""
+    for _ in range(3):
+        try:
+            ip = socket.gethostbyname("api.blockcypher.com")
+            out = subprocess.run(
+                ["curl", "-s", "--max-time", "30",
+                 "--resolve", "api.blockcypher.com:80:" + ip,
+                 "http://api.blockcypher.com/v1/btc/main/txs/" + txid],
+                capture_output=True, text=True, timeout=60)
+            d = json.loads(out.stdout)
+            outs = d.get("outputs") or []
+            if not isinstance(outs, list) or len(outs) <= vout:
+                return None
+            sp = outs[vout].get("spent_by")
+            if isinstance(sp, str) and len(sp) == 64:
+                return sp
+            if "spent_by" in outs[vout]:     # host answered: null = unspent
+                return ""
+            return None
+        except Exception:
+            time.sleep(2)
+    return None
+
+
+def sweep_full_history(poll_minutes=45):
+    """THE SWEEP: fetch every txid _full_history_txids() can locate, pull
+    each tx ONE time by absolute txid (/api/tx/<txid> answers 200 for any
+    tx at any depth - only the address-scoped page is windowed; verified
+    2026-12-06), extract EVERY legacy P2PKH output paying ANY key in KEYS
+    at ANY value (the deep scan's FIX_SATS+5000 floor would throw away a
+    free 600-sat coin for nothing - every one is a broadcast fee's worth
+    of real test on the lane), re-verify each hit against the chain with
+    the zero-trust _spent() and keep the unspent ones.
+
+    poll_minutes > 0: repeat the sweep on that cadence until the deadline;
+    the sweep re-reads the window each pass, so the day the faucet wakes
+    up this catches it AND its coin can never fall off a window page
+    before we notice - this is the funder's permanent live mode. With
+    poll_minutes=0 it is a one-shot (manual). Returns the LARGEST unspent
+    hit as (txid, vout, value, priv, compressed), or None. Completeness
+    is honest: an empty sweep with the genesis side NOT yet located means
+    "nothing keyable in what I could read", printed exactly that way -
+    only `bottomed` (or n_tx reached) makes the zero conclusive."""
+    deadline = time.time() + poll_minutes * 60 if poll_minutes else None
+    while True:
+        hist = _full_history_txids()
+        if hist is None:
+            print("  sweep: no complete txid list - no answer this pass")
+            if deadline is None:
+                return None
+        else:
+            txids, bottomed = hist
+            hits = {}                     # (txid,vout) -> (priv,comp,value)
+            for i, tid in enumerate(txids):
+                ok, t = _esplora_json("/api/tx/%s" % tid)
+                if not ok or not isinstance(t, dict):
+                    continue
+                for k, o in enumerate(t.get("vout", [])):
+                    s = bytes.fromhex(o.get("scriptpubkey", ""))
+                    if len(s) != 25 or s[:3] != b"\x76\xa9\x14" \
+                            or s[23:] != b"\x88\xac":
+                        continue
+                    m = KEYS.get(s[3:23])
+                    if m:
+                        hits[(tid, k)] = (m[0], m[1], o["value"])
+                if (i + 1) % 25 == 0:
+                    print("    sweep: %d/%d txs fetched, %d keyable "
+                          "output(s) so far" % (i + 1, len(txids), len(hits)))
+            print("  sweep: %d txs scanned, %d keyable output(s) at any "
+                  "value (%s)" % (len(txids), len(hits),
+                                  "history fully covered" if bottomed
+                                  else "genesis side not yet reached - "
+                                       "zero here is not yet conclusive"))
+            best = None
+            for (tid, k), (priv, comp, value) in sorted(
+                    hits.items(), key=lambda kv: -kv[1][2]):
+                # _spent's chain walk goes through the swap LANE, which is
+                # for victim traffic; a sweep hit is OUR own read, so give
+                # it the same direct-tor transport the sweep itself uses
+                # (fundscan14: hits printed "no-chain-answer" while the
+                # lane's own /api/tx fetches steps earlier had answered
+                # 200 fine - do not book a coin the chain never verified).
+                # PRIMARY cheap check: blockcypher's per-tx spent_by -
+                # instant, works at any depth, and the ONLY field here
+                # that sees spenders in LATER blocks (fundscan14: the
+                # onion's same-block walk called both af4b261f vouts
+                # UNSPENT; both were spent by 06732c92...). "" = answered
+                # unspent; a non-empty txid = spent; None = no answer.
+                sp = _bc_spent_by(tid, k)
+                if sp:
+                    verdict = True
+                    print("    cross-check: blockcypher says %s:%d SPENT "
+                          "by %s..." % (tid[:16], k, sp[:16]))
+                elif sp == "":
+                    # host answered "no spender" - cheap AND chain-cited,
+                    # book it without the expensive block walk.
+                    verdict = False
+                else:
+                    # no answer: fall back to the onion zero-trust walk,
+                    # and a pick there gets the same cross-check (the
+                    # walk can miss a later-block spender).
+                    verdict = _spent(tid, k)
+                    if verdict is False:
+                        # the walk can't see a LATER block; retry the
+                        # cheap spender field once more before booking.
+                        sp2 = _bc_spent_by(tid, k)
+                        if sp2:
+                            verdict = True
+                            print("    cross-check: blockcypher says %s:%d "
+                                  "SPENT by %s... (same-block walk missed "
+                                  "it)" % (tid[:16], k, sp2[:16]))
+                        elif sp2 is None:
+                            print("    cross-check: blockcypher gave no "
+                                  "answer for %s:%d - keeping the onion's "
+                                  "verdict" % (tid[:16], k))
+                tag = ("SPENT" if verdict else
+                       "no-chain-answer" if verdict is None else "UNSPENT")
+                print("    keyable %s:%d = %d sats priv=%d (%s): %s"
+                      % (tid[:16], k, value, priv,
+                         "compressed" if comp else "uncompressed", tag))
+                if verdict is False and (best is None or value > best[2]):
+                    best = (tid, k, value, priv, comp)
+            if best:
+                print("  sweep: FREE keyable coin %s:%d = %d sats"
+                      % (best[0][:16], best[1], best[2]))
+                return best
+            if deadline is None:
+                return None
+        if deadline is None or time.time() >= deadline:
+            return None
+        time.sleep(60)
+
+
 def deep_backscan():
     """The faucet is DEAD, not quiet: its newest tx is block 969889, ~63
     days old, verified per-tx on BOTH the onion and blockcypher (2026-12-06)
@@ -627,12 +876,23 @@ def main():
         print("already funded: %d confirmed coin(s) >= 22000 sats" % len(conf))
         return 0
 
-    mode = sys.argv[1] if len(sys.argv) > 1 else "deep"
-    if mode == "deep":
-        # faucet verified dead-quiet 2026-12-06 (no payment in 63 days on
-        # two independent chain sources): a live watch has nothing to catch,
-        # the coins we can sign can only sit deeper than the latest-50 page.
+    mode = sys.argv[1] if len(sys.argv) > 1 else "sweep"
+    if mode == "sweep":
+        # THE funder mode, engine-safe default: one sweep = every txid in
+        # the faucet's whole window height-span (which contains its ENTIRE
+        # history - it is dead and the window reaches its newest tx), each
+        # tx fetched once by absolute txid, every keyable output at any
+        # value, zero-trust _spent re-verify. If the faucet ever wakes, a
+        # pass picks its coin up even after it falls off the window page.
+        # If the sweep's block pages die mid-walk it degrades to deep's
+        # two-page scan, never to a blind guess.
+        found = sweep_full_history(poll_minutes=45) or deep_backscan()
+    elif mode == "deep":
+        # quick mode: the two reachable window pages only (~3 API calls)
         found = deep_backscan()
+    elif mode == "once":
+        # one sweep pass, no polling (manual; prints per-tx progress)
+        found = sweep_full_history(poll_minutes=0)
     else:
         found = watch_keyable() or find_keyable_coin()
     if not found:
