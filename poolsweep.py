@@ -29,7 +29,8 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # imports under -I
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)                                      # imports under -I
 import keyhunter as KH                                           # noqa: E402
 
 POOL_FROM = int(os.environ.get("POOL_FROM", "1"))
@@ -98,20 +99,33 @@ def scan_btc(cycles):
 
 
 def scan_eth(cycles):
-    """ETH side runs every ETH_EVERY-th cycle; publicnode takes one RPC
-    call per address, so keep it sequential and modest."""
+    """ETH side runs every ETH_EVERY-th cycle. The FULL sweep decision
+    (balance, gasPrice, build, sign, broadcast) still goes through
+    keyhunter.eth_sweep, which re-reads the balance from the publicnode
+    RPC and refuses on any no-answer - nothing here can sweep on a
+    guessed number. The SCAN pass uses keyhunter.eth_balances
+    (eth.blockscout.com, one call per address, failed address = absent,
+    never zero) purely to find which addresses are worth waking the RPC
+    node for at all: it costs the same per cycle either way, but a block-
+    scout outage can only skip a cycle's sweep, never fake a balance."""
     found = []
-    for p in range(POOL_FROM, POOL_TO + 1):
-        try:
-            from tx import eth_address
-            addr = eth_address(p)
-            bal = KH.eth_balance(addr)    # None = no answer (never zero)
-        except Exception:
-            continue
-        if bal:
+    addrs = {}
+    try:
+        from tx import eth_address
+        for p in range(POOL_FROM, POOL_TO + 1):
+            addrs[eth_address(p).lower()] = p
+    except Exception:
+        return found
+    try:
+        bal = KH.eth_balances(list(addrs))     # non-answer = absent, not 0
+    except Exception:
+        return found
+    for a, bal_wei in sorted(bal.items(), key=lambda kv: -kv[1]):
+        p = addrs[a]
+        if bal_wei:
             print("[%s] eth cycle %d: priv %d -> %s holds %d wei" %
-                  (now(), cycles, p, addr, bal), flush=True)
-            found.append((p, addr, bal))
+                  (now(), cycles, p, a, bal_wei), flush=True)
+            found.append((p, a, bal_wei))
     return found
 
 
@@ -154,9 +168,11 @@ def main():
                       flush=True)
                 return 0
         for p, a, bal in eth_hits:
-            # Dust gate: ~30 gwei x 21000 gas is ~6.3e14 wei; below that a
-            # sweep costs more gas than it takes, so try it ONCE (state file
-            # remembers) instead of re-attempting every 4th cycle forever.
+            # keyhunter.eth_sweep itself refuses at/below the gas floor and
+            # then GATES that priv for an hour, so a repeat dust coin costs
+            # a silent return, not a printed attempt every cycle. The
+            # state-file list is a second memory: even a fresh process
+            # skips known-dust privs unless the balance GREW past the floor.
             gas_floor = 21000 * 30 * 10**9
             tried = st.setdefault("eth_dust_tried", [])
             if bal <= gas_floor and p in tried:
