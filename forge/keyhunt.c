@@ -35,11 +35,14 @@
 #include <openssl/ripemd.h>
 #include <openssl/evp.h>
 
-#define MAXT   8192            /* max distinct targets (20B btc + 20B eth) */
+/* MAXT is unused (the table itself bounds capacity); TBL is the real
+ * limit: python must keep each table <= ~3/4 TBL or probing degrades. */
+#define MAXT   24000           /* python-side warn threshold (kept in sync) */
 #define TBL    32768           /* open-address table (power of 2) */
 #define STEP   1000000L        /* accumulator stride */
 
 static int ETH_LIVE;           /* keccak fetchable (set once in main) */
+static int HIT_FORK;           /* 0 = btc lead, 1 = eth lead (report tags it) */
 
 /* dual-fork: a target is a hash160 (BTC P2PKH) OR the last 20 bytes of
  * keccak256(pubkey) (ETH address). Same key, same point, two leads. */
@@ -64,38 +67,51 @@ static inline void h160(const unsigned char *in, size_t n, unsigned char *out) {
     RIPEMD160(s, 32, out);
 }
 
-/* keccak256 via OpenSSL 3's explicit KECCACK-F-1600 (padding NONE = the
- * bare permutation; append 0x01 || 0x80 for Ethereum's Keccak, NOT SHA3).
- * Proven correct against the address of priv 0x46a9..07f6 (tx.py
- * ethselftest known-answer) by selftest3 below. */
+/* keccak256 = Ethereum's Keccak (pad 0x01||0x80, NOT SHA3's 0x06).
+ * This box's OpenSSL 3 fetches it by name as "KECCAK-256" (probed live
+ * 2026-12-06; the F-1600 permutation name is absent here, so a raw-
+ * permutation + hand-pad path is the portability fallback). Both are
+ * proven by selftest3 against the EIP-155 known-answer address tx.py
+ * ethselftest asserts. The EVP_MD handle is fetched ONCE and cached:
+ * a fetch per key would cost more than the hash. */
+static EVP_MD *keccak_md(const char **mode) {
+    static EVP_MD *cached; static const char *cached_mode;
+    if (cached) { if (mode) *mode = cached_mode; return cached; }
+    cached = EVP_MD_fetch(NULL, "KECCAK-256", NULL);
+    cached_mode = "KECCAK-256";
+    if (!cached) { cached = EVP_MD_fetch(NULL, "KECCAK-F-1600", NULL);
+                   cached_mode = "KECCAK-F-1600"; }
+    if (mode) *mode = cached_mode;
+    return cached;
+}
+
 static int keccak256_raw(const unsigned char *in, size_t n, unsigned char *out) {
-    EVP_MD *md = EVP_MD_fetch(NULL, "KECCAK-F-1600", NULL);
+    const char *mode = NULL;
+    EVP_MD *md = keccak_md(&mode);
     if (!md) return 0;
+    unsigned char pad[136]; const unsigned char *msg = in; size_t mn = n;
+    if (mode && mode[7] == 'F') {       /* raw permutation: pad by hand */
+        if (n > 135) return 0;          /* single-rate-block inputs only */
+        memcpy(pad, in, n);
+        pad[n++] = 0x01;                /* Keccak (original) pad, not SHA3's 0x06 */
+        while (n < 136) pad[n++] = 0x00;
+        pad[135] |= 0x80;               /* rate = 136 for keccak256 */
+        msg = pad; mn = n;
+    }
     EVP_MD_CTX *c = EVP_MD_CTX_new();
     unsigned int ol = 0;
     int ok = c && EVP_DigestInit_ex(c, md, NULL)
-          && EVP_DigestUpdate(c, in, n)
+          && EVP_DigestUpdate(c, msg, mn)
           && EVP_DigestFinal_ex(c, out, &ol)
           && ol == 32;
     if (c) EVP_MD_CTX_free(c);
-    EVP_MD_free(md);
     return ok;
 }
 
-/* Ethereum address = last 20 bytes of keccak256(uncompressed pub X||Y).
- * KECCAK-F-1600 with padding NONE would need us to pad by hand; OpenSSL
- * also exposes the real Ethereum-family padding under NID KECCAK-256 in
- * some builds, so: try "KECCAK-F-1600" + manual 0x01||0x80 pad first
- * (always right, verified by selftest3); if the raw permutation cannot
- * be fetched, the engine prints a loud warning and runs BTC-only. */
+/* Ethereum address = last 20 bytes of keccak256(uncompressed pub X||Y). */
 static int eth_addr(const unsigned char *pub65, unsigned char *out20) {
-    unsigned char buf[136], k[32];      /* 64 + pad(<=72) fits one rate blk */
-    size_t n = 64;
-    memcpy(buf, pub65 + 1, 64);
-    buf[n++] = 0x01;                    /* Keccak (original) pad, not SHA3's 0x06 */
-    while (n < 136) buf[n++] = 0x00;
-    buf[135] |= 0x80;                   /* rate = 136 for keccak256 */
-    if (!keccak256_raw(buf, n, k)) return 0;
+    unsigned char k[32];
+    if (!keccak256_raw(pub65 + 1, 64, k)) return 0;
     memcpy(out20, k + 12, 20);          /* last 20 bytes = the address */
     return 1;
 }
@@ -107,9 +123,13 @@ static inline unsigned long fasthash(const unsigned char *h) {
     return v >> (64 - 14);     /* TBL = 2^14 */
 }
 
-/* probe table: report hit with the offending priv/form */
+/* probe table: report hit with the offending priv/form/fork. fork is the
+ * lead that matched: btc = hash160(pubkey) P2PKH, eth = last 20 bytes of
+ * keccak256(pubkey.XY). hash160 stays exactly 40 hex - python routes on
+ * fork=, never on the hash text. */
 static void report(long priv, char form, const unsigned char *h) {
-    fprintf(hits, "HIT priv=%ld form=%c hash160=", priv, form);
+    fprintf(hits, "HIT priv=%ld form=%c fork=%s hash160=", priv, form,
+            HIT_FORK ? "eth" : "btc");
     for (int j = 0; j < 20; j++) fprintf(hits, "%02x", h[j]);
     fprintf(hits, "\n");
     fflush(hits);
@@ -130,13 +150,16 @@ static inline void probe(slot *tbl, const unsigned char *h, long priv, char form
 
 /* ETH probes never produce a false positive worth worrying about, but we
  * still record which table matched: hits line carries hash160 (the last
- * 20 bytes of keccak for ETH); python re-derives the 0x address itself. */
+ * 20 bytes of keccak for ETH) tagged fork=eth; python re-derives the 0x
+ * address itself and verifies it against a real node before sweeping. */
 static inline void probe_eth(const unsigned char *h, long priv, char form) {
     unsigned long i = fasthash(h);
     for (;;) {
         slot *s = &tbl_eth[i & (TBL - 1)];
         if (!s->used) return;
-        if (memcmp(s->h, h, 20) == 0) { report(priv, form, s->h); return; }
+        if (memcmp(s->h, h, 20) == 0) {
+            HIT_FORK = 1; report(priv, form, s->h); HIT_FORK = 0; return;
+        }
         i++;
     }
 }
@@ -269,13 +292,13 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* self-test 3 (ETH): EIP-155 example key priv = 0x46*32 has published
-     * address 0x9d8a62f656a8d1615c1294fd71e9cfb3e4855a4f (the exact
-     * known-answer tx.py ethselftest asserts). Walk G from 0x464646..46
-     * is too far; instead add G (0x46464646-1) times is also too far, so
-     * use libsecp256k1's own mul via a crafted priv: public-key-tweak
-     * trick - compute priv*G with ec_privkey? We only linked verify-only
-     * ctx, but pubkey_mul of G by 32-byte priv IS supported: */
+    /* self-test 3 (ETH): EIP-155 example key priv = 0x46 repeated 32
+     * bytes (NOT the 4-byte 0x46464646, which is a different key) has
+     * published address 0x9d8a62f656a8d1615c1294fd71e9cfb3e4855a4f - the
+     * exact known-answer tx.py ethselftest asserts, re-verified against
+     * tx.py eth_address() on this box 2026-12-06. The 32-byte value is
+     * astronomically far (2^256 scale), so the scan can never reach it:
+     * test it directly with pubkey_create, no accumulator walk needed. */
     if (ETH_LIVE) {
         unsigned char priv32[32];
         for (int j = 0; j < 32; j++) priv32[j] = 0x46;
@@ -325,6 +348,7 @@ int main(int argc, char **argv) {
     size_t serl;
     const secp256k1_pubkey *pair[2];
     secp256k1_pubkey t;
+    int eth_probe_failed = 0;
     for (long k = 0; k < n; k++) {
         serl = 65;
         secp256k1_ec_pubkey_serialize(ctx, ser, &serl, &acc, SECP256K1_EC_UNCOMPRESSED);
@@ -334,6 +358,9 @@ int main(int argc, char **argv) {
         if (ETH_LIVE) {
             unsigned char e20[20];
             if (eth_addr(ser, e20)) probe_eth(e20, start + k, 'u');
+            else if (!eth_probe_failed++)
+                fprintf(stderr, "WARNING: keccak failed at priv %ld - "
+                                "eth lead DEAD from here on\n", start + k);
         }
         ser[0] = (ser[64] & 1) ? 0x03 : 0x02;
         h160(ser, 33, h);

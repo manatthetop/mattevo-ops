@@ -41,7 +41,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # imports under -I
 from tx import (Tx, script_for_priv, b58check, b58check_decode,  # noqa: E402
-                hash160, build_cold_sweep)
+                hash160, build_cold_sweep, eth_address)
 from crypto import pub_compressed, pub_uncompressed              # noqa: E402
 
 REPO = os.path.dirname(os.path.abspath(__file__))
@@ -57,6 +57,8 @@ STREAM = "https://blockstream.info"
 ONION = ("mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion")
 
 COLD = "19qQcAfv1noPghA7R8o983LrNMNHufoFx8"
+COLD_ETH = "0x0fb435137ca5f6047b674d65374e7d8889bf92e7"
+ETH_RPC = "https://ethereum-rpc.publicnode.com"   # proven live by tx.py ethrealcheck
 
 
 def _raw(url, timeout=40):
@@ -288,6 +290,75 @@ def _known_h160s():
     return hs
 
 
+def eth_known():
+    """ETH targets (20-hex, WITHOUT the 'eth:' prefix): the cold ETH
+    address plus the addresses of pool privs 1..400. One secp256k1 key
+    pays in two currencies: while the engine walks keys for BTC hash160s
+    it also keccaks every pubkey, so a faucet that refills the ETH side
+    of these same keys is hunted for free. The engine's selftest3 proves
+    the keccak path against the EIP-155 known-answer address."""
+    hs = {COLD_ETH.lower().removeprefix("0x")}
+    for p in range(1, 401):
+        try:
+            hs.add(eth_address(p)[2:])
+        except Exception:
+            pass
+    return hs
+
+
+def eth_balance(addr):
+    """Live ETH balance in wei via publicnode RPC (tx.py's proven node).
+    None = could not read; NEVER judge on a missing answer."""
+    from tx import _eth_rpc
+    r = _eth_rpc("eth_getBalance", [addr, "latest"])
+    try:
+        return int(r, 16)
+    except (TypeError, ValueError):
+        return None
+
+
+def eth_sweep(priv):
+    """Sweep the whole balance of priv's ETH address to cold: legacy tx,
+    deterministic k, EIP-155 (tx.py primitives, already proven against
+    real mainnet txs by ethreal_check). Returns 0 = broadcast accepted.
+    Every read that fails ABORTS the sweep - no answer never reads as zero."""
+    from tx import (eth_build_legacy_signed, eth_recover_signer,
+                    eth_address as _ea, _eth_rpc)
+    addr = _ea(priv)
+    bal = eth_balance(addr)
+    if bal is None:
+        print("  eth: balance read failed for %s - refusing to judge on no answer" % addr)
+        return 1
+    gas_price = _eth_rpc("eth_gasPrice", [])
+    try:
+        gas_price = int(gas_price, 16)
+    except (TypeError, ValueError):
+        gas_price = 30 * 10**9                   # sane fallback if node silent
+    if bal <= 21000 * gas_price:
+        print("  eth: %s holds %d wei - at/below gas cost, nothing to sweep" % (addr, bal))
+        return 1
+    nc = _eth_rpc("eth_getTransactionCount", [addr, "pending"])
+    try:
+        nonce = int(nc, 16)
+    except (TypeError, ValueError):
+        print("  eth: nonce read failed - refusing (a wrong nonce strands the tx)")
+        return 1
+    value = bal - 21000 * gas_price
+    raw_hex, frm, _z = eth_build_legacy_signed(priv, nonce, gas_price, 21000,
+                                               COLD_ETH, value)
+    # SELF-VERIFY before publishing: the bytes must recover to OUR address.
+    rec_from, rec_to, rec_val = eth_recover_signer(raw_hex)
+    assert rec_from == frm == addr and rec_to == COLD_ETH.lower() \
+        and rec_val == value, "eth sweep tx self-verify mismatch"
+    txid = _eth_rpc("eth_sendRawTransaction", ["0x" + raw_hex])
+    if txid:
+        print("  eth: BROADCAST %s -> %s value %d wei gas %d nonce %d txid %s"
+              % (addr, COLD_ETH, value, gas_price, nonce, txid))
+        return 0
+    print("  eth: REJECT (sendRawTransaction answered nothing - node down?)")
+    return 1
+
+
 def build_targets(cands, limit):
     """Write the keyhunt table AND the live-coin registry. Table = the
     h160s of coins that are LIVE (unspent, >= val_min) in recent blocks -
@@ -329,14 +400,22 @@ def build_targets(cands, limit):
         json.dump(live, f)
     pool = _pool_h160s()
     hs = sorted(set(live) | pool | _known_h160s())
+    # ETH lead on the SAME keys: 'eth:' lines make the C engine keccak
+    # every pubkey it already derived. Dual-fork costs speed, not keys.
+    ehs = sorted(eth_known())
+    if len(hs) > 24000:
+        print("WARN: %d btc targets > 3/4 of engine TBL 32768 - first 24000 kept" % len(hs))
+        hs = hs[:24000]
+    if len(ehs) > 24000:
+        print("WARN: %d eth targets > 3/4 of engine TBL 32768 - first 24000 kept" % len(ehs))
+        ehs = ehs[:24000]
     with open(TARGETS, "w") as f:
         for h in hs:
             f.write(h + "\n")
-    print("targets: %d hash160s (%d live coins + known/pool) -> %s"
-          % (len(hs), len(live), TARGETS))
-    if len(hs) > 4096:
-        print("WARN: %d > keyhunt MAXT 4096 - first 4096 kept" % len(hs))
-        hs = hs[:4096]
+        for h in ehs:
+            f.write("eth:" + h + "\n")
+    print("targets: %d hash160s (%d live coins + known/pool) + %d eth -> %s"
+          % (len(hs), len(live), len(ehs), TARGETS))
     return hs
 
 
@@ -709,6 +788,18 @@ def main():
             # HIT priv=123 form=c hash160=...
             d = dict(p.split("=", 1) for p in h.replace("HIT ", "").split())
             p, form = int(d["priv"]), d["form"] == "c"
+            # fork= tags which lead matched (new engines); an older engine
+            # prints no fork, and an 'e'-prefixed hash is the old eth tag -
+            # accept both so a running pre-restart lane still routes right.
+            if d.get("fork", "") == "eth" or (
+                    "fork" not in d and d["hash160"].startswith("e")):
+                # ETH-lead hit: the C engine tags keccak matches with an
+                # 'e'-prefixed 20-hex. Same key, other currency: verify
+                # the live balance and sweep to cold ETH.
+                print("hit: priv=%d form=%s ETH-lead (keccak match)" % (p, d["form"]))
+                if eth_sweep(p) == 0:
+                    return 0
+                continue
             coin = live_coins.get(d["hash160"])
             print("hit: priv=%d form=%s - verifying against the live chain"
                   % (p, d["form"]))

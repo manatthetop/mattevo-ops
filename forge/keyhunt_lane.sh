@@ -9,6 +9,7 @@
 #   3. re-scan (~11 min) so the FRESH harvest is covered in the SAME pass.
 # A verified sweep exits 0 and the lane stops for a human to book.
 cd /home/kaliuser/mattevo-ops
+echo $$ > /tmp/kh_lane.pid      # live.py lane_state reads this for "lane RUNNING"
 while :; do
     # restart EVERY pass: keyhunter.py is read at process start, so an
     # edited lane script would otherwise never take effect (2026-12-06).

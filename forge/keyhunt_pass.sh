@@ -10,6 +10,9 @@
 # Since 2026-12-06 late: keyhunter.py also DRAINS HITS MID-SCAN - a pool
 # coin refilled while the engine is still running is swept the second the
 # hit lands, not after the remaining minutes.
+# Since 2026-12-06 evening: the engine is DUAL-FORK (BTC hash160 + ETH
+# keccak address off the same keys); scan limit 50M -> 500M (measured
+# 70,930 keys/s dual vs 80,669 BTC-only: ~2h/night of continuous running).
 cd /home/kaliuser/mattevo-ops
 if [ -s /tmp/kh_targets.txt ]; then
     # rebuild targets from registry+pool only (no harvest): cheap,
@@ -18,4 +21,4 @@ if [ -s /tmp/kh_targets.txt ]; then
     rc=$?
     [ $rc -eq 0 ] && exit 0
 fi
-python3 -I -u keyhunter.py scan --blocks 12 --txs 250 --limit 50000000 >> /tmp/kh_lane.log 2>&1
+python3 -I -u keyhunter.py scan --blocks 12 --txs 250 --limit 500000000 >> /tmp/kh_lane.log 2>&1

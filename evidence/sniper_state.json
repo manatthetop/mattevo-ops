@@ -1,94 +1,94 @@
 {
   "last_pass": {
-    "pass_ts": "2026-12-06T21:22:11Z",
-    "mempool_txids": 76875,
-    "txs_decoded": 76818,
-    "p2pkh_inputs": 2330,
-    "mempool_r": 2330,
-    "bank_r": 2411,
-    "bank_sigs": 2411,
+    "pass_ts": "2026-12-06T22:47:23Z",
+    "mempool_txids": 78140,
+    "txs_decoded": 78118,
+    "p2pkh_inputs": 2869,
+    "mempool_r": 2869,
+    "bank_r": 3167,
+    "bank_sigs": 3167,
     "depth": 8,
-    "reuse_r": 156,
+    "reuse_r": 690,
     "verified_keys": 0,
-    "spot_usd": 46462.0,
-    "seconds": 5706.2
+    "spot_usd": 45867.0,
+    "seconds": 4992.6
   },
   "keys": [],
   "movers": [
     {
       "addr": "1Pzaqw98PeRfyHypfqyEgg5yycJRsENrE7",
-      "value_sats": 509999706280,
-      "usd": 239041962.33
+      "value_sats": 459999694360,
+      "usd": 215606456.74
     },
     {
-      "addr": "1GX3XHjdWFCsJ9CLdBG42uC2usxm6TV1bQ",
-      "value_sats": 42040003659,
-      "usd": 19704570.12
+      "addr": "1Kr6QSydW9bFQG1mXiPNNu6WpJGmUa9i1g",
+      "value_sats": 74891603296,
+      "usd": 35102443.38
+    },
+    {
+      "addr": "144Hc5UGDBcUxkxR8wHtydtJnUUneRQJGZ",
+      "value_sats": 19682596315,
+      "usd": 9225429.72
     },
     {
       "addr": "1KNm4K8GUK8sMoxc2Z3zU8Uv5FDVjrA72p",
-      "value_sats": 28328015885,
-      "usd": 13277624.33
+      "value_sats": 13417237358,
+      "usd": 6288793.32
     },
     {
-      "addr": "18Ncr4gyUFuh3qJnshHpqAiJQmsn6FWR16",
-      "value_sats": 15000000000,
-      "usd": 7030650.0
+      "addr": "171MWfRZYZDTtFzdngunUbzP4Q6qpBc6nG",
+      "value_sats": 13046735877,
+      "usd": 6115135.57
+    },
+    {
+      "addr": "12oAaPcQVBZFgZUYTPVRrnae8P8ekzKXzf",
+      "value_sats": 12999999654,
+      "usd": 6093229.84
+    },
+    {
+      "addr": "1NYWyTztZW8VX8BGR1yWzMXYfzM3BDVE8N",
+      "value_sats": 7320000000,
+      "usd": 3430957.2
+    },
+    {
+      "addr": "15RVGE84Ey4YAxfDR5zuADg7EP881Vng8W",
+      "value_sats": 5505805355,
+      "usd": 2580626.03
     },
     {
       "addr": "1G47mSr3oANXMafVrR8UC4pzV7FEAzo3r9",
-      "value_sats": 6719718737,
-      "usd": 3149599.37
-    },
-    {
-      "addr": "114cxMA8NsXJv4jBTUM3QXM2qfB7JBFBVv",
-      "value_sats": 6267136830,
-      "usd": 2937469.7
-    },
-    {
-      "addr": "1MZwhQkkt9wy8Mwm4rx5W3AYiDCJLasffn",
-      "value_sats": 4564310566,
-      "usd": 2139338.01
+      "value_sats": 5256184244,
+      "usd": 2463626.12
     },
     {
       "addr": "1AQLXAB6aXSVbRMjbhSBudLf1kcsbWSEjg",
-      "value_sats": 3183074683,
-      "usd": 1491938.93
+      "value_sats": 2857199997,
+      "usd": 1339198.21
     },
     {
-      "addr": "1JJWhbEijNpARPdL3xXBLWP3NnVca1MY7S",
-      "value_sats": 1899994300,
-      "usd": 890546.33
+      "addr": "1MZwhQkkt9wy8Mwm4rx5W3AYiDCJLasffn",
+      "value_sats": 2247815486,
+      "usd": 1053573.6
     },
     {
-      "addr": "1Hhq6JSNJY5d3M9JatUagAh3Xc2Z3Ba7Nn",
-      "value_sats": 1649730000,
-      "usd": 773244.95
+      "addr": "1GrwDkr33gT6LuumniYjKEGjTLhsL5kmqC",
+      "value_sats": 2124410768,
+      "usd": 995732.57
     },
     {
-      "addr": "1CVExDtksWtag4Siy3My6uuBT3SaQMUmP2",
-      "value_sats": 1100000000,
-      "usd": 515581.0
+      "addr": "1Hfwp8TZBvQd9AXf6fq5qii7im2mGDU6SC",
+      "value_sats": 1789960000,
+      "usd": 838972.15
     },
     {
-      "addr": "1DFJwzmytCJrJqCR2cXegSkiw9VYXPwaRz",
-      "value_sats": 1000000000,
-      "usd": 468710.0
+      "addr": "1JiEqoZbLVRYHiuDsC2X2ofkr66Cmep6VD",
+      "value_sats": 1729462203,
+      "usd": 810616.23
     },
     {
-      "addr": "1Ms4ecH9xohNdpJhiFky5GqHtmWzYEwh6R",
-      "value_sats": 999924376,
-      "usd": 468674.55
-    },
-    {
-      "addr": "14MNbsknhGJHagfkRF45NTKdbeL5yUYSex",
-      "value_sats": 999899554,
-      "usd": 468662.92
-    },
-    {
-      "addr": "1BJR7xgVnFZ3MkB2Qi71SNTcr4fDUuLwRt",
-      "value_sats": 899999554,
-      "usd": 421838.79
+      "addr": "1FWQiwK27EnGXb6BiBMRLJvunJQZZPMcGd",
+      "value_sats": 1459704652,
+      "usd": 684178.17
     }
   ]
 }
