@@ -82,6 +82,29 @@ CASH-OUT: real transactions, proven against the live chain (2026-12-04):
   mempool sample yielded zero P2PKH inputs in 15 fetches — realcheck sources
   legacy txs from legacy address histories instead.
 
+  ETH (committed 1f9e837, 2026-12-06): `tx.py` also builds/signs/parses real
+  ETH legacy (type-0) txs with zero hard pip deps under -I: RLP, keccak-256
+  (pure-Python Keccak-f[1600] fallback), EIP-155 sighash + signing
+  (deterministic HMAC-SHA256 k, low-s), EIP-55 derivation (keccak over the
+  UNCOMPRESSED pubkey — decompress recovered 33B keys first), ecrecover.
+  `python3 -I tx.py ethselftest` = 15/15, incl. the published EIP-155 example
+  and an eth_account cross-check (byte-identity is impossible: their RFC6979
+  uses HMAC-SHA384 for secp256k1; the meaningful checks are identical digest,
+  identical signer, their sig recovers through our parser).
+  `python3 -I tx.py ethrealcheck` = the no-sim proof: legacy candidates from
+  Blockscout (`/api/v2/addresses/ADDR/transactions`, field `type`), raw
+  signed bytes from a REAL NODE via `eth_getRawTransactionByHash` on
+  https://ethereum-rpc.publicnode.com, gate keccak(raw)==txhash, then our
+  recovery == eth_account reference == the chain's recorded `from`.
+  REAL-CHECK PASS 3/3 live 2026-12-06. `eth-sweep` reads the cold ETH addr's
+  real balance/nonce (blockcypher) and refuses to fabricate a tx while
+  unfunded; `--broadcast` pushes via blockcypher.
+  Data-source gotchas (do not re-derive): blockchair v1 ethereum endpoint is
+  DEAD (400 "Wrong input value"); blockcypher never labels tx `type` and has
+  no raw-RLP method; Blockscout `raw_input` is "0x" in list AND detail;
+  publicnode is the raw-bytes source. Recent hot-wallet pages are almost all
+  type-2; legacy txs sit deeper in history (binance-28 0x28C6c062... has some).
+
 PENDING, in order:
   - [ ] a real victim: anything of ours sending wallet http through 8081.
         The watcher itself still goes straight to SOCKS; pointing it at
@@ -107,6 +130,11 @@ PENDING, in order:
     # live spot-check: curl -x http://127.0.0.1:8081 \
     #   http://api.blockcypher.com/v1/btc/main/addrs/<addr>   (5 req/s cap)
     # real-traffic proof: python3 -I siphon.py realnet --swap
+    python3 -I tx.py selftest        # BTC builder selftest (14/14)
+    python3 -I tx.py realcheck       # BTC vs live chain (3/3)
+    python3 -I tx.py ethselftest     # ETH builder selftest (15/15)
+    python3 -I tx.py ethrealcheck    # ETH vs live chain (3/3)
+    python3 -I tx.py eth-sweep --to 0x0fb435137ca5f6047b674d65374e7d8889bf92e7
 
 Design rule, same as the watcher: OBSERVE, LOG, COUNT. Nothing rewrites a
 destination until a real victim has been seen on the wire, and a capture is
