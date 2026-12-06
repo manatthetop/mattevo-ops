@@ -40,8 +40,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # imports under -I
-from tx import (Tx, script_for_priv, b58check, hash160,          # noqa: E402
-                build_cold_sweep)
+from tx import (Tx, script_for_priv, b58check, b58check_decode,  # noqa: E402
+                hash160, build_cold_sweep)
 from crypto import pub_compressed, pub_uncompressed              # noqa: E402
 
 REPO = os.path.dirname(os.path.abspath(__file__))
@@ -114,7 +114,9 @@ def pool(limit=10_000_000):
     harvested scripts back to (priv, form)."""
     known = {}
     for p in range(1, min(limit, 400) + 1):          # small pool map exact
-        known[hash160(pub_uncompressed(p))] = (p, False)
+        known[hash160(pub_uncompressed(p)).hex()] = (p, False)
+        if p >= 256:
+            known[hash160(pub_compressed(p)).hex()] = (p, True)
     return known
 
 
@@ -262,22 +264,59 @@ def harvest(blocks=10, txs_per_block=120, val_min=10000):
 
 
 def _pool_h160s():
+    """Pool h160s as 40-char HEX strings - the table's and registry's
+    canonical form everywhere in this file (the C engine parses hex lines
+    and reports hits as hex)."""
     hs = set()
     for p in range(1, 401):
-        hs.add(hash160(pub_uncompressed(p)))
+        hs.add(hash160(pub_uncompressed(p)).hex())
         if p >= 256:
-            hs.add(hash160(pub_compressed(p)))
+            hs.add(hash160(pub_compressed(p)).hex())
+    return hs
+
+
+def _known_h160s():
+    """Cold address. The pool-range h160s (privs 1..400, <256 uncompressed
+    only, >=256 both forms) are added directly by build_targets; this
+    covers the one non-pool address a hit on would still be real money."""
+    hs = set()
+    try:
+        _, h = b58check_decode(COLD)
+        hs.add(h.hex())
+    except Exception:
+        pass
     return hs
 
 
 def build_targets(cands, limit):
     """Write the keyhunt table AND the live-coin registry. Table = the
     h160s of coins that are LIVE (unspent, >= val_min) in recent blocks -
-    a match in 1..limit is money we can take THIS SECOND - plus the
-    classic Satoshi-pool h160s (privs 1..400, both forms). Registry
-    /tmp/kh_livecoins.json maps h160 -> [txid, vout, value] so a scan hit
-    goes straight to the exact UTXO and straight to sweep."""
+    a match in 1..limit is money we can take THIS SECOND - plus every
+    address the repo already knows (the cold address and the Satoshi
+    pool privs 1..400, both forms), because the faucet constantly REFILLS
+    those exact addresses and a refill is a fresh coin in the hunt range.
+    Pool h160s are never registered as live coins: a hit there is verified
+    against the live UTXO set by sweep_key before anything is signed.
+    A harvest that returns NOTHING (cands empty/None - onion hiccup) is
+    NOT a verdict and must NOT rewrite the table: the registry and
+    /tmp/kh_targets.txt are left exactly as the last real harvest left
+    them. Registry /tmp/kh_livecoins.json maps h160 -> [txid, vout, value]
+    so a harvest hit goes straight to the exact UTXO and straight to
+    sweep."""
     live = {c[0]: [c[1], c[2], c[3]] for c in cands}
+    if not live:
+        # No fresh coins is fine (the registry below still feeds the
+        # table); a DEAD harvest plus an empty registry plus a missing
+        # table means rescan/scan has nothing to scan - rebuild anyway.
+        try:
+            with open(LIVECOINS) as f:
+                had = bool(json.load(f))
+        except Exception:
+            had = False
+        if had and os.path.exists(TARGETS) and os.path.getsize(TARGETS) > 0:
+            print("targets: harvest answered nothing - keeping the existing "
+                  "registry and table (no-answer is never a verdict)")
+            return
     try:
         with open(LIVECOINS) as f:
             old = json.load(f)
@@ -288,11 +327,12 @@ def build_targets(cands, limit):
         pass
     with open(LIVECOINS, "w") as f:
         json.dump(live, f)
-    hs = sorted(set(live) | _pool_h160s())
+    pool = _pool_h160s()
+    hs = sorted(set(live) | pool | _known_h160s())
     with open(TARGETS, "w") as f:
         for h in hs:
             f.write(h + "\n")
-    print("targets: %d hash160s (%d live coins + pool) -> %s"
+    print("targets: %d hash160s (%d live coins + known/pool) -> %s"
           % (len(hs), len(live), TARGETS))
     if len(hs) > 4096:
         print("WARN: %d > keyhunt MAXT 4096 - first 4096 kept" % len(hs))
@@ -309,6 +349,7 @@ def run_scan(limit):
     open(HITS, "a").close()
     before = os.path.getsize(HITS)
     t0 = time.time()
+    run_scan.last_start = t0     # sweep_key uses this to classify coin age
     r = subprocess.run([KEYHUNT, "1", str(limit), TARGETS, HITS])
     print("scan: %d keys in %.0fs (exit %d)" % (limit, time.time() - t0,
                                                 r.returncode))
@@ -422,26 +463,28 @@ def _bc_spent_by(txid, vout):
     return None
 
 
-def sweep_key(priv, compressed, fee=1000):
+def sweep_key(priv, compressed, fee=1000, since=None):
     """Spend EVERY confirmed UTXO of this key to COLD, signed by THIS repo
     (tx.build_cold_sweep), broadcast DIRECT over tor to mempool.space,
-    booked only on chain confirmation. Honest: broadcast != money."""
+    booked only on chain confirmation. Honest: broadcast != money.
+
+    `since` (unix time, optional) is when the scan started: a coin that
+    arrived BEFORE the run began is one another hunter had the whole run
+    to grab (the faucet pool is competitive - priv-13's coin was spent by
+    an unknown party while we watched on 2026-12-06), so re-verify it at
+    the LAST second before signing. A coin that arrived DURING the run is
+    ours by speed: verify once and go."""
     import socket  # noqa: F401 (used by _bc_spent_by via global)
-    addr, utxos = verify_key(priv, compressed)
-    if not utxos:
-        print("nothing to sweep - zero stays zero")
-        return 1
-    # cheap unspent re-check per coin (primary: blockcypher spent_by).
-    # A 64-hex string = SPENT (skip). NEVER judge on no-answer: if
-    # blockcypher can't answer, ask our own mempool.space onion, which
-    # lists only genuinely unspent coins; no answer anywhere = skip.
-    live = []
-    for u in utxos:
+
+    def _unspent(addr, u):
+        """True/False verdict on one coin; NEVER returns True on no-answer.
+        Primary: blockcypher spent_by (64-hex = SPENT). Fallback: the
+        onion's UTXO set, which lists only genuinely unspent coins."""
         sp = _bc_spent_by(u["txid"], u["vout"])
         if sp:
             print("  %s:%d shows SPENT by %s... - skipping"
                   % (u["txid"][:16], u["vout"], sp[:16]))
-            continue
+            return False
         if sp is None:
             ul = _onion_json("/api/address/%s/utxo" % addr)
             if isinstance(ul, list) and not any(
@@ -450,8 +493,29 @@ def sweep_key(priv, compressed, fee=1000):
                 print("  %s:%d no blockcypher answer and not in onion utxo "
                       "list - skipping (never judge on missing answer)"
                       % (u["txid"][:16], u["vout"]))
-                continue
-        live.append(u)
+                return False
+        return True
+
+    # harvest-cand order (freshness first): block height DESC. Confirming
+    # the newest coin first means a race lost is discovered before any
+    # signing or broadcast is burned on it.
+    def _height(u):
+        m = _stream_get("%s/api/tx/%s/status" % (STREAM, u["txid"]))
+        return (m or {}).get("block_height") or 0
+
+    addr, utxos = verify_key(priv, compressed)
+    if not utxos:
+        print("nothing to sweep - zero stays zero")
+        return 1
+    fresh, contested = [], []
+    for u in utxos:
+        (contested if since and _height(u) < since else fresh).append(u)
+    if contested:
+        print("  %d coin(s) pre-date this scan run - another hunter had the "
+              "whole run to take them; re-verifying at the last second"
+              % len(contested))
+    live = [u for u in fresh if _unspent(addr, u)]
+    live += [u for u in contested if _unspent(addr, u)]
     if not live:
         print("every coin already spent per cross-check - zero")
         return 1
@@ -591,8 +655,8 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["harvest", "scan", "verify", "sweep",
-                                     "selftest"])
+    ap.add_argument("mode", choices=["harvest", "scan", "rescan", "verify",
+                                     "sweep", "selftest"])
     ap.add_argument("--blocks", type=int, default=10)
     ap.add_argument("--txs", type=int, default=120)
     ap.add_argument("--limit", type=int, default=10_000_000)
@@ -608,22 +672,8 @@ def main():
             return 1
         build_targets(c, a.limit)
         return 0
-    if a.mode == "scan":
-        c = harvest(a.blocks, a.txs)
-        if c is None:
-            return 1
-        build_targets(c, a.limit)
-        hits = run_scan(a.limit)
-        if not hits:
-            print("scan complete: NO key in 1..%d matches any live "
-                  "recent-block address - zero" % a.limit)
-            return 1
-        print("HITS:", hits)
-        try:
-            with open(LIVECOINS) as f:
-                live_coins = json.load(f)
-        except Exception:
-            live_coins = {}
+
+    def _handle_hits(hits, live_coins, since):
         for h in hits:
             # HIT priv=123 form=c hash160=...
             d = dict(p.split("=", 1) for p in h.replace("HIT ", "").split())
@@ -635,16 +685,49 @@ def main():
                 print("  registry says this address has a LIVE coin "
                       "%s:%d = %d sats - sweeping to cold NOW"
                       % (coin[0][:16], coin[1], coin[2]))
-            rc = sweep_key(p, form)
+            rc = sweep_key(p, form, since=since)
             if rc == 0:
                 return 0
         return 1
-    if a.priv is None:
-        print("--priv required")
-        return 2
+
+    def _live_registry():
+        try:
+            with open(LIVECOINS) as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    if a.mode == "rescan":
+        # No harvest: scan now against the registry the last harvest left
+        # + known/pool. The lane uses this FIRST so money that arrived
+        # since the last scan is hunted inside minutes, not one harvest
+        # later.
+        build_targets([], a.limit)
+        hits = run_scan(a.limit)
+        if not hits:
+            print("rescan: NO key in 1..%d matches the registry+pool "
+                  "table - zero" % a.limit)
+            return 1
+        print("HITS:", hits)
+        return _handle_hits(hits, _live_registry(), run_scan.last_start)
+    if a.mode == "scan":
+        c = harvest(a.blocks, a.txs)
+        if c is None:
+            return 1
+        build_targets(c, a.limit)
+        hits = run_scan(a.limit)
+        if not hits:
+            print("scan complete: NO key in 1..%d matches any live "
+                  "recent-block address - zero" % a.limit)
+            return 1
+        print("HITS:", hits)
+        return _handle_hits(hits, _live_registry(), run_scan.last_start)
     if a.mode == "verify":
         _, u = verify_key(a.priv, a.form == "c")
         return 0 if u else 1
+    if a.priv is None:
+        print("--priv required")
+        return 2
     return sweep_key(a.priv, a.form == "c")
 
 

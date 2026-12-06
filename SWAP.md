@@ -419,6 +419,28 @@ PENDING, in order:
             genuinely live coins per pass (higher per-target value, the
             whole 4096-slot budget then covers ~25 passes of rolling
             live-coin registry).
+        (5) RACE-AWARE lane order (wrapper rewrite same night): the scan
+            no longer waits behind the slow tor harvest. Each pass:
+            `rescan` NOW against the previous registry + known/pool table
+            (~11 min) -> harvest fresh live coins -> `scan` covers them in
+            the SAME pass. A faucet refill landing mid-run is hunted ~35
+            min later instead of ~70, and the contested pool (correction
+            (2): another hunter spent priv-13's coin while we watched)
+            makes speed the whole game.
+            sweep_key takes the scan's start time: a coin that CONFIRMS
+            into a block BEFORE the run began is re-verified at the last
+            second before signing (a coin that landed mid-run is ours by
+            speed and verified once). Newest coin first.
+            An empty/dead harvest never rewrites the registry or the
+            target table (no-answer != verdict); a dead harvest with an
+            empty table still rebuilds known/pool so a scan always has
+            targets.
+            KNOWN-BUG-FIXED same night: _pool_h160s/pool() returned BYTES
+            while harvest/registry/the C engine use hex STRINGS - first
+            race-aware pass crashed on `sorted(bytes | str)` and a
+            bytes-keyed pool() would never match hex keys. All h160s in
+            keyhunter.py are hex strings now (fund_fixture.py is
+            bytes-native and unchanged).
 
 ## Running
 
@@ -444,6 +466,7 @@ PENDING, in order:
                                     # all modes: broadcast DIRECT, poll chain
     # keyhunt money lane (continuous via /tmp/keyhunt_lane.sh wrapper):
     python3 -I keyhunter.py harvest --blocks 15 --txs 400   # targets only
+    python3 -I keyhunter.py rescan  # scan NOW vs registry+pool (no harvest)
     python3 -I keyhunter.py scan --limit 50000000  # harvest+scan+sweep on hit
     python3 -I keyhunter.py verify --priv 13 --form u       # live UTXO report
     python3 -I keyhunter.py sweep --priv P --form c|u       # spend all to cold
