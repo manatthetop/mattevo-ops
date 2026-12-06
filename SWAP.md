@@ -388,10 +388,37 @@ PENDING, in order:
         no-victim money path - scan privs 1..N against live recent-block
         P2PKH hash160s, sweep a verified hit to cold ourselves. Engine
         measured 80,763 keys/s sustained (20M run, self-tested vs the
-        live-verified priv-13 coin). Lane = wrapper loop (harvest 15
-        blocks x 400 txs -> scan 1..50M -> sweep on hit -> sleep 30m).
+        live-verified priv-13 coin). Lane = wrapper loop (harvest ->
+        scan 1..50M -> sweep on hit -> sleep 30m).
         A hit books as money only via the tx.py-built, direct-over-tor
         broadcast + chain confirmation at cold. Zero is printed as zero.
+        CORRECTIONS same day, all measured live:
+        (1) harvest reads the mempool.space ONION, not blockstream
+            direct: the onion /api/tx carries the `spent` flag, so
+            targets are LIVE unspent coins >= 10k sats (older blockstream
+            harvest wasted the scan - most recent-tx outputs were already
+            spent, and its /tx page can't answer "still unspent?").
+            blockstream direct also 429-rate-limits under our pressure.
+        (2) the priv-13 coin is GONE (spent by an unknown party while we
+            watched - cc5c8dba:0 spent_by 2279c23c.., 0ae2ef1c:0 spent_by
+            63d2c276.., balance now 0). ALL pool keys privs 1..400 hold
+            ZERO confirmed UTXOs as of this check: the classic range is
+            fully emptied and CONTESTED. The DIRECT_COINS "live" facts
+            (priv13 988,172 sats / priv19 350,046 sats) are STALE.
+        (3) blockcypher answers `spent_by` for the old 5000-sat-era coins
+            but has no record of modern dust sweeps (2b042b2f: 20 outputs,
+            our vout 58 beyond its backfill) - so its no-answer is never
+            a verdict; fall back to the onion UTXO set.
+            Under the dns pin, real IPs come from Cloudflare DoH with
+            `Accept: application/dns-json` (missing header = wire bytes,
+            silently broke the spend-check).
+        (4) pass 1 result, honest: 50,000,000 keys vs 4,096 table entries
+            (truncated, mostly SPENT txs) - NO key in 1..50M holds any
+            address that appeared in those 15 blocks. Zero, reported as
+            zero. The corrected harvest shrinks the table to a handful of
+            genuinely live coins per pass (higher per-target value, the
+            whole 4096-slot budget then covers ~25 passes of rolling
+            live-coin registry).
 
 ## Running
 
