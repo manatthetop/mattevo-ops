@@ -127,7 +127,24 @@ static inline unsigned long fasthash(const unsigned char *h) {
  * lead that matched: btc = hash160(pubkey) P2PKH, eth = last 20 bytes of
  * keccak256(pubkey.XY). hash160 stays exactly 40 hex - python routes on
  * fork=, never on the hash text. */
+/* Report each (priv, form, fork) at most ONCE per run. A full pass over
+ * 1..500M re-matches every pool priv at all of its multiples, and with
+ * ~1000 pool targets in the table that dumped 1000+ known-answer HIT
+ * lines per pass - each one making python burn a live chain verify and
+ * RPCs for hours AFTER the engine itself finished. This is a memory of
+ * what WE printed, not of chain state: a refill of the same address on
+ * the NEXT run still reports (fresh process), and python's own sweep
+ * gate dedupes per run on top of this. */
+#define SEEN 65536
+static uint8_t seen[SEEN / 8];
+
 static void report(long priv, char form, const unsigned char *h) {
+    unsigned long k = (unsigned long)(priv > 0 ? priv : -priv);
+    long slot = (long)((k * 2654435761UL + (unsigned long)form
+                        + (unsigned long)(HIT_FORK ? 7919 : 0)) % SEEN);
+    if (seen[slot >> 3] & (1 << (slot & 7)))
+        return;                 /* already reported this run - stay quiet */
+    seen[slot >> 3] |= (uint8_t)(1 << (slot & 7));
     fprintf(hits, "HIT priv=%ld form=%c fork=%s hash160=", priv, form,
             HIT_FORK ? "eth" : "btc");
     for (int j = 0; j < 20; j++) fprintf(hits, "%02x", h[j]);

