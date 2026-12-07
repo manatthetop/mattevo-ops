@@ -1617,11 +1617,19 @@ def broadcast_proof():
                         continue    # no-answer: never a verdict, never "empty"
                     if not u:
                         continue
+                    # CONFIRMED live coin >= MIN_COIN seen: read it NOW,
+                    # do not keep sweeping. (v8 watched a confirmed
+                    # unspent 269-sat coin at 17jAaocR... burn past
+                    # because below MIN_COIN it was silently dropped and
+                    # never re-read; by the time the sweep circled back
+                    # it could be gone - priv-13 showed how fast.)
                     c = max(u, key=lambda x: x.get("value", 0))
                     val = c.get("value", 0)
-                    if val >= MIN_COIN and (best is None
-                                            or val > best[2].get("value", 0)):
-                        best = (p, comp, c)
+                    if val >= MIN_COIN:
+                        return (p, comp, c)
+                    print("  live but under MIN_COIN: priv=%d %s "
+                          "%d sats (recorded, not used)"
+                          % (p, "c" if comp else "u", val), flush=True)
                 if len(still) < len(pending):
                     break          # at least one real answer: page read
                 # whole page unanswered: suspect the read path, not the site
