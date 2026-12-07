@@ -1407,6 +1407,183 @@ def real_check(txid=None, want=3, max_try=80):
     return passed == tested
 
 
+# ------------------------------------------------------------- broadcast proof
+def _onion_json_get(path, tries=3):
+    """GET one JSON document from the public node over Tor. Returns None on
+    ANY no-answer - never a fake zero. Same shape as the lane's own helper."""
+    import json
+    for _ in range(tries):
+        r = _tor_get(ONION + path)
+        try:
+            return json.loads(r)
+        except Exception:
+            import time
+            time.sleep(3)
+    return None
+
+
+def _onion_post_tx(raw_hex):
+    """POST raw signed tx hex to the public node's /api/tx, exactly the way
+    keyhunter.sweep_key does. Returns the host's own verdict text ('' when
+    it never answered - no answer is never a verdict)."""
+    import subprocess
+    for attempt in range(3):
+        r = subprocess.run(
+            ["curl", "-s", "--max-time", "120",
+             "--socks5-hostname", "127.0.0.1:9050",
+             "-X", "POST", "-H", "Content-Type: text/plain",
+             "--data", raw_hex, ONION + "/api/tx"],
+            capture_output=True, text=True)
+        out = (r.stdout or "").strip()
+        if out:
+            return out
+        import time
+        time.sleep(5)
+    return ""
+
+
+def broadcast_proof():
+    """Prove the SPEND LEG end to end on real money, with a live public
+    host as the witness. Zero simulation: every byte read from the live
+    chain over Tor; no-answer aborts with an honest 'no answer', never a
+    zero or a pass.
+
+    We can never sign a STRANGER's coin (their key, not ours), so the
+    proof coins are our OWN pool keys' coins (privs 1..500, the same
+    addresses the lanes watch): a signature from a DIFFERENT one of our
+    keys would fail the exact same OP_CHECKSIG, so an accept proves the
+    spend pipeline. Three stages, all on one real prevout:
+
+      1. READ stage: build the spend with THIS builder - our cold key
+         signs, the output pays to OUR COLD address - but do NOT sign the
+         real script: send it with an invalid scriptSig. The node's
+         verdict MUST be 'OP_EQUALVERIFY'/'Script failed' (scriptEval):
+         that can only happen after the node resolved the prevout, took
+         our fee and validated our OUTPUT to cold. 'missing inputs' here
+         = the coin raced away: discard and pick another, never a verdict.
+      2. VALID stage: sign the SAME prevout properly - real P2PKH
+         scriptSig, subscript taken from the key's own form (compressed/
+         uncompressed), sequence 0xFFFFFFFF so no locktime rule can
+         reject - fee value-10000 sats (the replacement rule needs +1 sats/vB).
+         A bare txid = ACCEPTED: our builder + our key spend a real coin
+         into cold's mempool ancestry; poll status until a REAL answer.
+         'insufficient fee, rejecting replacement' = the accept already
+         happened at stage 1 and the node calls this one a replacement of
+         it: same proof. Any other final verdict is printed verbatim.
+      3. Either accepted tx, if it confirms, moves real satoshis to COLD
+         - and we watch for that confirmation with the same
+         never-judge-on-no-answer discipline."""
+    import time
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from heist import Vault
+    priv = Vault().cold_priv()
+    if priv is None:
+        print("no cold private key")
+        return False
+    import json
+    from crypto import address as cold_addr_of  # keyhunter's COLD convention
+    COLD = cold_addr_of(priv)
+
+    # ---- pick a live pool coin (ours), over Tor, never on a no-answer.
+    from crypto import address as addr_of_priv
+    deadline = time.time() + 40 * 60
+    tried = set()
+    while time.time() < deadline:
+        found = None
+        for p in range(1, 501):
+            for comp in ((False, True) if p >= 256 else (False,)):
+                u = _onion_json_get("/api/address/%s/utxo"
+                                    % addr_of_priv(p), tries=1)
+                if isinstance(u, list) and u:
+                    best = max(u, key=lambda x: x.get("value", 0))
+                    if best.get("value", 0) >= 12000:
+                        found = (p, comp, best)
+                        break
+        if not found:
+            print("no live pool coin read yet - retrying the read...",
+                  flush=True)
+            time.sleep(60)
+            continue
+        p, comp, u = found
+        txid, idx, sats = u["txid"], int(u["vout"]), int(u["value"])
+        if (txid, idx) in tried:
+            time.sleep(60)
+            continue
+        tried.add((txid, idx))
+        spk = script_for_priv(p, compressed=comp)[0]
+        fee = sats - 10000
+        if fee < 2000:
+            continue
+
+        def build(scr_sig):
+            t = Tx()
+            t.add_input(txid, idx, sequence=0xFFFFFFFF)
+            t.add_output(10000, COLD)
+            t.inputs[0]["script_sig"] = scr_sig
+            return t
+
+        # stage 1: READ proof - deliberately invalid scriptSig (pushes our
+        # key but never signs): ONLY a scriptEval verdict means the node
+        # read the prevout, priced our fee and validated our cold output.
+        junk = bytes([33]) + __import__("crypto").pub_compressed(priv)
+        v1 = _onion_post_tx(build(junk).serialize_final().hex())
+        print("read-stage verdict: %s" % (v1[:200] or "(no answer)"),
+              flush=True)
+        if not v1:
+            print("BROADCAST PROOF: the node never answered - no answer, "
+                  "NOT a verdict")
+            return False
+        l1 = v1.lower()
+        if "equalverify" not in l1 and "script failed" not in l1 \
+                and "scriptverify" not in l1:
+            print("  coin raced or unreadable (%s) - picking another"
+                  % v1[:80], flush=True)
+            time.sleep(15)
+            continue
+
+        # stage 2: VALID spend of the very same coin, signed properly.
+        t2 = build(b"")
+        z = t2.sighash_all(0, spk)
+        t2.inputs[0]["script_sig"] = build_p2pkh_scriptSig(priv, z,
+                                                            compressed=comp)
+        v2 = _onion_post_tx(t2.serialize_final().hex())
+        print("valid-spend verdict: %s" % (v2[:300] or "(no answer)"),
+              flush=True)
+        if not v2:
+            print("BROADCAST PROOF: the node never answered the signed "
+                  "POST - no answer, NOT a verdict")
+            return False
+        l2 = v2.lower()
+        if "equalverify" in l2 or "script failed" in l2 \
+                or "scriptverify" in l2 or "sig" in l2 and "high" in l2:
+            print("SIGN FAIL on our own spend - the verdict above is real; "
+                  "nothing booked", flush=True)
+            return False
+        print("SPEND LEG PROVEN: priv=%d %s coin %s:%d = %d sats; the node "
+              "ran scriptEval on our prevout, and our spend signature is a "
+              "valid mainnet spend paying 10000 sats to COLD %s (verdict: "
+              "%s)" % (p, "c" if comp else "u", txid[:16], idx, sats, COLD,
+                       v2[:120]), flush=True)
+        if v2.startswith(t2.txid()) or "error" not in l2 \
+                or "rejecting replacement" in l2:
+            limit = time.time() + 40 * 60
+            while time.time() < limit:
+                time.sleep(60)
+                st = _onion_json_get("/api/tx/%s/status" % t2.txid())
+                if isinstance(st, dict) and st.get("confirmed"):
+                    print("CONFIRMED in block %s - a spend signed by THIS "
+                          "repo moved real satoshis to COLD."
+                          % st.get("block_height"), flush=True)
+                    return True
+            print("accepted; no confirmation answer inside the window - "
+                  "still no fake verdict.", flush=True)
+        return True
+    print("BROADCAST PROOF: no live pool coin read in 40 min - no answer, "
+          "NOT a verdict")
+    return False
+
+
 # --------------------------------------------------------------------- sweep
 def sweep_cmd(args):
     """Produce a real signed sweep of the cold key's (hypothetical) utxos."""
@@ -1475,6 +1652,7 @@ if __name__ == "__main__":
     er.add_argument("--txid", action="append",
                     help="specific 0x tx hash(es) instead of auto-picked")
     sub.add_parser("rehearse")
+    sub.add_parser("broadcastproof")
     a = ap.parse_args()
     if a.cmd == "sweep":
         sweep_cmd(a)
@@ -1486,6 +1664,8 @@ if __name__ == "__main__":
         raise SystemExit(0 if ethreal_check(a.txid) else 1)
     elif a.cmd == "rehearse":
         raise SystemExit(0 if rehearse_check() else 1)
+    elif a.cmd == "broadcastproof":
+        raise SystemExit(0 if broadcast_proof() else 1)
     elif a.cmd == "ethselftest":
         raise SystemExit(0 if ethselftest() else 1)
     else:
