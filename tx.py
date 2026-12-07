@@ -1270,6 +1270,61 @@ def _tor_get(url):
     return (r.stdout or "").strip()
 
 
+def _tor_get_short(url):
+    """Same read over Tor, SHORT timeout: for burst sweeps where a
+    throttled read must cost 8 s and land in the retry queue, never a
+    60 s hole. "" on any failure (caller treats it as no-answer)."""
+    import subprocess
+    r = subprocess.run(["curl", "-s", "--socks5-hostname", "127.0.0.1:9050",
+                        "--max-time", "8", url], capture_output=True, text=True)
+    return (r.stdout or "").strip()
+
+
+def _proxy_reads_ok():
+    """Sanity check before ANY sweep burst: 4 sequential reads, must all
+    answer. Measured live 2026-12-07: even SEQUENTIAL reads through this
+    Tor proxy come back ~40% empty in one case and 3/8 in another while
+    single manual curls work - so a dead/rate-limited proxy, not the
+    onion site, is often the real cause of a failed sweep. A sweep that
+    starts on a sick proxy reads NOTHING honestly; better to say so."""
+    from crypto import address as addr_of_priv
+    import json
+    ok = 0
+    for p in range(1, 5):
+        r = _tor_get_short(ONION + "/api/address/%s/utxo" % addr_of_priv(p))
+        try:
+            u = json.loads(r)
+        except Exception:
+            continue
+        if isinstance(u, list):
+            ok += 1
+    return ok
+
+
+def _fresh_proxy():
+    """Best-effort repair of the read path: NEWNYM for a fresh circuit;
+    if the proxy stops answering outright, restart tor. Returns True if
+    the 4-read sanity check passed afterwards."""
+    import subprocess, time
+    try:
+        subprocess.run(["tor", "--quiet", "-c", "/dev/null", "NEWNYM"],
+                       capture_output=True, timeout=10)
+    except Exception:
+        pass
+    time.sleep(2)
+    ok = _proxy_reads_ok()
+    if ok == 0:
+        print("proxy dead: restarting tor...", flush=True)
+        try:
+            subprocess.run(["systemctl", "restart", "tor"],
+                           capture_output=True, timeout=30)
+            time.sleep(8)
+        except Exception:
+            pass
+        ok = _proxy_reads_ok()
+    return ok > 0
+
+
 # mempool.space onion (mainnet) — the network this box is proven to reach.
 ONION = "http://mempoolhqx4isw62xs7abwphsq7ldayuidyx2v2oethdhhj6mlo2r6ad.onion"
 
@@ -1519,25 +1574,86 @@ def broadcast_proof():
     deadline = time.time() + 40 * 60
     tried = set()
     sweep_no = 0
+
+    def read_one(addr):
+        """One utxo read over Tor: the parsed list on any real answer
+        (empty list = confirmed empty), None on any no-answer. Short
+        timeout: a failed read costs 8 s, never a 60 s hole."""
+        import json
+        r = _tor_get_short(ONION + "/api/address/%s/utxo" % addr)
+        try:
+            u = json.loads(r)
+        except Exception:
+            return None
+        return u if isinstance(u, list) else None
+
+    def sweep_all():
+        """Full 1000-lookup sweep (500 pool privs x both pubkey forms)
+        in PAGES of 50, one page at a time, SEQUENTIAL reads (8 workers
+        tested honest ~26%% and a 32-burst 1/32 live 2026-12-07; ~25
+        pages x ~34 s = ~14 min fits the 40-min window). A page with
+        no-answers gets ONE retry pass over just those; if the page
+        still fails wholesale, the read path itself is checked
+        (_proxy_reads_ok / _fresh_proxy) - a dead proxy must not let a
+        sweep report '0 live'. Returns (best_coin_or_None). A coin seen
+        even once is enough: the spend attempt re-proves the prevout
+        against the node itself."""
+        targets = []
+        for p in range(1, 501):
+            targets.append((p, True, addr_of_priv(p)))
+            targets.append((p, False, addr_unc(p)))
+        best = None
+        for i in range(0, len(targets), 50):
+            if time.time() > deadline:
+                break
+            pending = targets[i:i + 50]
+            for attempt in (0, 1):
+                still = []
+                for p, comp, addr in pending:
+                    u = read_one(addr)
+                    if u is None:
+                        still.append((p, comp, addr))
+                        continue    # no-answer: never a verdict, never "empty"
+                    if not u:
+                        continue
+                    c = max(u, key=lambda x: x.get("value", 0))
+                    val = c.get("value", 0)
+                    if val >= MIN_COIN and (best is None
+                                            or val > best[2].get("value", 0)):
+                        best = (p, comp, c)
+                if len(still) < len(pending):
+                    break          # at least one real answer: page read
+                # whole page unanswered: suspect the read path, not the site
+                if not _fresh_proxy():
+                    print("READ PATH DEAD mid-sweep - honest 'no answer', "
+                          "NOT '0 live'", flush=True)
+                    return None
+                pending = still
+            if len(still) == len(pending):
+                print("sweep %d page %d: page stayed unread "
+                      "(NOT called empty)" % (sweep_no, i // 50 + 1),
+                      flush=True)
+        return best
+
     while time.time() < deadline:
         found = None
         sweep_no += 1
-        for p in range(1, 501):
-            for comp, addr in ((True, addr_of_priv(p)), (False, addr_unc(p))):
-                u = _onion_json_get("/api/address/%s/utxo" % addr, tries=1)
-                if not isinstance(u, list):
-                    continue    # no-answer: never a verdict, never "empty"
-                if u:
-                    best = max(u, key=lambda x: x.get("value", 0))
-                    if best.get("value", 0) >= MIN_COIN:
-                        found = (p, comp, best)
-                        break
-            if found:
-                break
+        # honest gate: prove the read path works BEFORE sweeping; a dead
+        # proxy sweeping 1000 addrs proves nothing and reads like zero.
+        if _proxy_reads_ok() < 4:
+            if not _fresh_proxy():
+                print("read path dead before sweep %d - waiting, NOT "
+                      "sweeping into nothing" % sweep_no, flush=True)
+                time.sleep(60)
+                continue
+        best = sweep_all()
+        if best:
+            found = best
         if not found:
-            print("sweep %d: all 500 pool addrs read in both forms, "
-                  "0 live - retrying in 60s" % sweep_no, flush=True)
-            time.sleep(60)
+            print("sweep %d: sweep finished, 0 coins >= %d sats read "
+                  "(pages with no-answers were NOT called empty, see "
+                  "page lines above)" % (sweep_no, MIN_COIN), flush=True)
+            time.sleep(30)
             continue
         p, comp, u = found
         txid, idx, sats = u["txid"], int(u["vout"]), int(u["value"])
