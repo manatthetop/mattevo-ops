@@ -1492,7 +1492,22 @@ def broadcast_proof():
     COLD = cold_addr_of(priv)
 
     # ---- pick a live pool coin (ours), over Tor, never on a no-answer.
-    from crypto import address as addr_of_priv
+    # BOTH pubkey forms are searched: crypto.address() only ever derives
+    # the compressed-form address, so a coin locked to the UNCOMPRESSED
+    # address of a pool priv was invisible to the single-lookup finder
+    # (poolsweep probes both forms and found the 2010-era coins that
+    # way - the proof must look in the same places the sweep does).
+    # NOT address_from_pub: it silently RECOMPRESSES 04-prefixed bytes,
+    # so it returns the compressed-form address again (dead lookup,
+    # silent miss). The uncompressed address is hash160 over the FULL
+    # 04.. bytes - which is exactly what script_for_priv(compressed=
+    # False) locks. Base58Check built the same way as crypto.address.
+    from crypto import address as addr_of_priv, pub_uncompressed, hash160
+    import base58 as _b58
+
+    def addr_unc(p):
+        body = b"\x00" + hash160(pub_uncompressed(p))
+        return _b58.b58encode(body + dsha(body)[:4]).decode()
     # MIN_FEE: the junk ancestor (stage 1, ~180 vB) must itself pay
     # >= 1 sat/vB to relay at all (bare 1-sat/vB, no package rules), and
     # the valid spend (stage 2, ~230 vB) must pay ancestor + ~1 sats/vB
@@ -1503,12 +1518,13 @@ def broadcast_proof():
     MIN_COIN = MIN_FEE + 10000
     deadline = time.time() + 40 * 60
     tried = set()
+    sweep_no = 0
     while time.time() < deadline:
         found = None
+        sweep_no += 1
         for p in range(1, 501):
-            for comp in ((False, True) if p >= 256 else (False,)):
-                u = _onion_json_get("/api/address/%s/utxo"
-                                    % addr_of_priv(p), tries=1)
+            for comp, addr in ((True, addr_of_priv(p)), (False, addr_unc(p))):
+                u = _onion_json_get("/api/address/%s/utxo" % addr, tries=1)
                 if not isinstance(u, list):
                     continue    # no-answer: never a verdict, never "empty"
                 if u:
@@ -1516,9 +1532,11 @@ def broadcast_proof():
                     if best.get("value", 0) >= MIN_COIN:
                         found = (p, comp, best)
                         break
+            if found:
+                break
         if not found:
-            print("no live pool coin read yet - retrying the read...",
-                  flush=True)
+            print("sweep %d: all 500 pool addrs read in both forms, "
+                  "0 live - retrying in 60s" % sweep_no, flush=True)
             time.sleep(60)
             continue
         p, comp, u = found
@@ -1539,10 +1557,15 @@ def broadcast_proof():
             print("ABORT: script/pubkey form mismatch priv=%d comp=%s"
                   % (p, comp), flush=True)
             return False
-        if comp and _h160(pub_compressed(p)) != _h160(
-                bytes.fromhex(address_to_hash160(addr_of_priv(p)))):
-            print("ABORT: address convention drifted priv=%d" % p,
-                  flush=True)
+        # same form discipline against the address we actually looked the
+        # coin up by (decoded with THIS file's own b58check_decode - the
+        # name address_to_hash160 never existed here: a NameError on the
+        # one coin we finally find, one byte from the wire).
+        found_addr = addr_of_priv(p) if comp else addr_unc(p)
+        _ver, _vh = b58check_decode(found_addr)
+        if _ver != 0 or _vh != want:
+            print("ABORT: address convention drifted priv=%d comp=%s"
+                  % (p, comp), flush=True)
             return False
         fee = sats - 10000
 
