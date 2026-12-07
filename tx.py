@@ -1610,7 +1610,16 @@ def broadcast_proof():
             still = list(pending)
             for attempt in (0, 1):
                 still = []
-                for p, comp, addr in pending:
+                _last_beat = time.time()
+                for _k, (p, comp, addr) in enumerate(pending):
+                    # one progress line per ~100 s, whatever else happens:
+                    # a silent sweep is indistinguishable from a stuck one
+                    if time.time() - _last_beat > 100:
+                        print("  sweep %d: sweeping (page %d, %d/%d "
+                              "this page)..." % (sweep_no, i // 50 + 1,
+                              _k, len(pending)),
+                              flush=True)
+                        _last_beat = time.time()
                     u = read_one(addr)
                     if u is None:
                         still.append((p, comp, addr))
