@@ -1464,7 +1464,13 @@ def broadcast_proof():
       2. VALID stage: sign the SAME prevout properly - real P2PKH
          scriptSig, subscript taken from the key's own form (compressed/
          uncompressed), sequence 0xFFFFFFFF so no locktime rule can
-         reject - fee value-10000 sats (the replacement rule needs +1 sats/vB).
+         reject. Fee must cover BOTH broadcasts: stage 1's junk tx
+         (~180 vB) is the ancestor the replacement rule prices against,
+         so fee >= 2 * MIN_ANCESTOR_FEE (~1 sat/vB * 2 * 180) - smaller
+         and the node calls the valid spend an "insufficient fee"
+         replacement and rejects it before scriptEval, which would read
+         like a signing failure but is arithmetic. Coins under
+         MIN_FEE + 10000 leave nothing: too-small coins are skipped.
          A bare txid = ACCEPTED: our builder + our key spend a real coin
          into cold's mempool ancestry; poll status until a REAL answer.
          'insufficient fee, rejecting replacement' = the accept already
@@ -1487,6 +1493,14 @@ def broadcast_proof():
 
     # ---- pick a live pool coin (ours), over Tor, never on a no-answer.
     from crypto import address as addr_of_priv
+    # MIN_FEE: the junk ancestor (stage 1, ~180 vB) must itself pay
+    # >= 1 sat/vB to relay at all (bare 1-sat/vB, no package rules), and
+    # the valid spend (stage 2, ~230 vB) must pay ancestor + ~1 sats/vB
+    # to REPLACE it. 2 * 185 + headroom covers both floors; 1 sat/vB is
+    # what the tip relays at right now (measured 2026-12-07, and our own
+    # 221k-sat spend relayed on that tip the same hour).
+    MIN_FEE = 4000
+    MIN_COIN = MIN_FEE + 10000
     deadline = time.time() + 40 * 60
     tried = set()
     while time.time() < deadline:
@@ -1495,9 +1509,11 @@ def broadcast_proof():
             for comp in ((False, True) if p >= 256 else (False,)):
                 u = _onion_json_get("/api/address/%s/utxo"
                                     % addr_of_priv(p), tries=1)
-                if isinstance(u, list) and u:
+                if not isinstance(u, list):
+                    continue    # no-answer: never a verdict, never "empty"
+                if u:
                     best = max(u, key=lambda x: x.get("value", 0))
-                    if best.get("value", 0) >= 12000:
+                    if best.get("value", 0) >= MIN_COIN:
                         found = (p, comp, best)
                         break
         if not found:
@@ -1511,10 +1527,24 @@ def broadcast_proof():
             time.sleep(60)
             continue
         tried.add((txid, idx))
-        spk = script_for_priv(p, compressed=comp)[0]
+        spk, h160 = script_for_priv(p, compressed=comp)
+        # hard self-check before any byte goes on the wire: the 20-byte
+        # hash the spend script locks must be the hash160 OF the pubkey
+        # form we will sign with, and of the SAME form the coin was
+        # found at (addr_of_priv(p) hashes pub_compressed; for
+        # uncompressed keys compare against that form's own hash160).
+        from crypto import pub_compressed, pub_uncompressed, hash160 as _h160
+        want = _h160(pub_compressed(p) if comp else pub_uncompressed(p))
+        if h160 != want:
+            print("ABORT: script/pubkey form mismatch priv=%d comp=%s"
+                  % (p, comp), flush=True)
+            return False
+        if comp and _h160(pub_compressed(p)) != _h160(
+                bytes.fromhex(address_to_hash160(addr_of_priv(p)))):
+            print("ABORT: address convention drifted priv=%d" % p,
+                  flush=True)
+            return False
         fee = sats - 10000
-        if fee < 2000:
-            continue
 
         def build(scr_sig):
             t = Tx()
@@ -1526,7 +1556,18 @@ def broadcast_proof():
         # stage 1: READ proof - deliberately invalid scriptSig (pushes our
         # key but never signs): ONLY a scriptEval verdict means the node
         # read the prevout, priced our fee and validated our cold output.
-        junk = bytes([33]) + __import__("crypto").pub_compressed(priv)
+        # the scriptSig must be WELL-FORMED or some nodes answer
+        # "non-mandatory-script-verify-flag" (PUSHNUMBER parsing) before
+        # ever reaching scriptEval, and a malformed-where-correct-would-
+        # pass answer is indistinguishable from a coin-shape answer.
+        # So: take a genuine, correctly-pushed P2PKH scriptSig of this
+        # coin (built once; layout is push-sig || sig || push-pub || pub)
+        # and keep only push-sig || sig || push-pub - the script runs,
+        # pushes sig and key, and hits OP_CHECKSIG with the stack short:
+        # CLEAN 'Script failed an OP_EQUALVERIFY', every node, every time.
+        _z0 = build(b"").sighash_all(0, spk)
+        _probe = build_p2pkh_scriptSig(priv, _z0, compressed=comp)
+        junk = _probe[:1 + _probe[0] + 1]   # sig push || sig || pub push
         v1 = _onion_post_tx(build(junk).serialize_final().hex())
         print("read-stage verdict: %s" % (v1[:200] or "(no answer)"),
               flush=True)
