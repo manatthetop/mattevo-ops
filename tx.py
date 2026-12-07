@@ -1608,16 +1608,26 @@ def broadcast_proof():
                 break
             pending = targets[i:i + 50]
             still = list(pending)
+            _last_beat = time.time()
             for attempt in (0, 1):
                 still = []
-                _last_beat = time.time()
+                # ONE beat check, at the top of each attempt AND in the
+                # read loop, clock (_last_beat) page-level: a fully-flaky
+                # page whose reads all hit the 8 s cap re-checks the
+                # clock only at attempt top, so a check inside the read
+                # loop alone lets a stalled page sweep silently for
+                # minutes (seen live in v10 sweep 2).
+                if time.time() - _last_beat > 100:
+                    print("  sweep %d: sweeping (page %d, attempt %d, "
+                          "%d pending)..." % (sweep_no, i // 50 + 1,
+                          attempt, len(pending)),
+                          flush=True)
+                    _last_beat = time.time()
                 for _k, (p, comp, addr) in enumerate(pending):
-                    # one progress line per ~100 s, whatever else happens:
-                    # a silent sweep is indistinguishable from a stuck one
                     if time.time() - _last_beat > 100:
-                        print("  sweep %d: sweeping (page %d, %d/%d "
-                              "this page)..." % (sweep_no, i // 50 + 1,
-                              _k, len(pending)),
+                        print("  sweep %d: sweeping (page %d, attempt %d, "
+                              "%d/%d)..." % (sweep_no, i // 50 + 1,
+                              attempt, _k, len(pending)),
                               flush=True)
                         _last_beat = time.time()
                     u = read_one(addr)
