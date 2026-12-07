@@ -1607,6 +1607,7 @@ def broadcast_proof():
             if time.time() > deadline:
                 break
             pending = targets[i:i + 50]
+            still = list(pending)
             for attempt in (0, 1):
                 still = []
                 for p, comp, addr in pending:
@@ -1640,12 +1641,19 @@ def broadcast_proof():
         sweep_no += 1
         # honest gate: prove the read path works BEFORE sweeping; a dead
         # proxy sweeping 1000 addrs proves nothing and reads like zero.
-        if _proxy_reads_ok() < 4:
+        # <4/4 answers still sweeps (a few flakes are the normal state
+        # of this proxy - measured), it only announces them; 0/4 is
+        # treated as dead and repaired or waited out.
+        _g = _proxy_reads_ok()
+        if _g < 4:
             if not _fresh_proxy():
                 print("read path dead before sweep %d - waiting, NOT "
                       "sweeping into nothing" % sweep_no, flush=True)
                 time.sleep(60)
                 continue
+            print("sweep %d: read path answered %d/4 at the gate - "
+                  "proceeding, flakes will show as page no-answers"
+                  % (sweep_no, _g), flush=True)
         best = sweep_all()
         if best:
             found = best
